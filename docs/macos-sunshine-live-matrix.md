@@ -1,5 +1,35 @@
 # macOS Sunshine Live Acceptance Matrix
 
+## 2026-12-15 Sustained decode and local stop
+
+Runtime task 5.8 passed on `fbc90ada7d3c33509f7c586e19c4c6def04b5db5`
+using `tanmy-white` Desktop, HEVC, macOS 27.0 arm64 on Mac Studio, Xcode
+27.2 and the Debug file identity. The strictly verified XCTest executable
+SHA-256 was `01a1bcc4c01fbdd0a68d707326d9ae6e9ffad492e736ed7ebdf84f5985ce7169`.
+The one opted-in run passed in 15.129 s. The ordinary focused suite passed
+166 tests with the live test skipped before this separate run.
+
+| Check | Observed result |
+|---|---|
+| Ten consecutive one-second samples | 651 more frames published, at least 64 per sample, audio runtime running |
+| Two seconds after simulated visibility loss | 924 packets drained, zero new submissions or publications, latest frame cleared, session and audio still running |
+| Restored visibility and focus | 33 new frames by the check, same session and media generation, one pause and one resume, three IDR requests total with zero send failures |
+| Production coverage over the whole test | 734 assembled units, 733 submitted and decoded, 732 published, zero frame loss events or counted decoder failures |
+| Local cleanup | One resume, zero launches, zero host cancels, local stop succeeded, repeated stop idempotent, session and presentation ownership cleared |
+
+The isolated `/private/tmp/LuneX-live-fbc90ad.profdata` profile recorded
+four tracked task cancellations, four task removals with outcomes, five
+resource shutdowns, one final pipeline stop, and a completed teardown report.
+The pre-stop receipt is sampled earlier than whole-test coverage. Its shadow
+assembler continues during the intentional decoder pause. Local state file
+modes, sizes and modification times were unchanged, and no client or test
+process remained. The same contactsd XPC warning appeared during XCTest.
+
+This closes the sustained decode and clean local stop check only. The
+visibility change came from the test harness. Real AppKit transitions,
+display timing, physical audio synchronization, visible input feedback and
+the PC-20260610OBZH black screen remain separate checks.
+
 ## 2026-12-15 Desktop recovery check
 
 On `20a2eed7f58861d736ed167e3b9f496012b7a7d9`, the macOS 27.0 arm64
@@ -88,7 +118,7 @@ or arbitrary application requiring a separate approval gate.
 | Catalog | Live pinned HTTPS catalog succeeds and contains `Desktop` | Passed at 18:14 CST: production `/applist` became current and contained exactly one matching `Desktop` entry with app ID `881448767` |
 | Initial session | Exactly one `Desktop` client session starts through production `/launch` or `/resume` routing | Passed again on exact SHA `df76fa5`: matching busy selected `/resume`; automated gate required zero remote `/cancel` |
 | RTSP negotiation | Launch URL, DESCRIBE, audio/video/control SETUP, negotiated endpoints, and control readiness succeed | Passed through the production session on exact SHA `df76fa5`; decoded video and running audio subsequently became ready |
-| Sustained video | Decoded and presented frames remain continuous for the fixed duration; frame/loss counters are recorded | Automated bounded gate passed on exact SHA `df76fa5`: a decoded frame arrived and presentation advanced by at least 30 additional frames; longer physical/performance duration remains pending |
+| Sustained video | Decoded and presented frames remain continuous for the fixed duration; frame/loss counters are recorded | `fbc90ad` passed ten successive samples of decoded frame publication followed by pause and recovery. Physical display and long-run performance remain pending. |
 | Audible synchronized audio | Audio is audible, synchronized, and stops cleanly on the selected route | Runtime stage reached `running` on exact SHA `df76fa5`; physical audibility, synchronization, selected-route observation, and interruption behavior remain pending |
 | Remote input and feedback | Harmless keyboard, pointer, scroll, controller, and feedback sequence is observed in `Desktop` | Automated no-button relative pointer `+1/-1` and input release passed on exact SHA `df76fa5`; visible host feedback and the broader keyboard/scroll/controller matrix remain pending |
 | Reconnect | One bounded interruption uses fresh authenticated material and resumes without a second launch | Not run |

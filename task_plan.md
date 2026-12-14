@@ -20,6 +20,7 @@
 - M1 2.3 / M2 3.1 继续开放。先区分 UDP 数据、组帧、关键帧和生命周期，再验证丢失关键帧后的恢复。
 - `352460c` 已完成首帧诊断。验收关键帧重试时分别覆盖等待、发送中、过期回调、暂停和恢复，另用已授权 Desktop 验证生产媒体路径。
 - `20a2eed` 的 `tanmy-white` Desktop 短时真机测试通过。继续验证多块大帧组装和持续解码，保留真实窗口和原故障主机验收。
+- `68e4427` 完成大帧组装优化。`fbc90ad` 的真机 HEVC 持续解码、模拟不可见暂停和恢复、本地清理通过，关闭运行时 5.8。M1 2.3 仍需独立配对、音画同步、主机输入反馈、重连和远端终止证据。
 - 在标准 Debug 客户端单实例复测 Desktop，分别记录首帧、持续播放和本地断开。实机拖出窗口、音频路由与同步仍需单独验收。
 
 ## 阶段
@@ -39,7 +40,7 @@
 | 10. 本地真实测试数据导入 | complete | 从本机 Moonlight-qt 偏好导入 paired hosts、cached apps 和本地 identity 到 LuneX Application Support；验证 macOS App 可读取 |
 | 11. 审计关键问题修复 | complete | OpenSpec `remediate-critical-audit-findings`：移除伪配对/伪 Streaming/明文私钥副本，修复 compact iPhone 导航并补回归验证 |
 | 12. 身份/TLS/macOS 生命周期接线 | complete | OpenSpec `integrate-identity-trust-macos-lifecycle`：一次 Keychain 验证、Debug 文件 fallback、pinned TLS、macOS window/EDR runtime wiring |
-| 13. 真实 Moonlight session runtime | P0 / in_progress | OpenSpec `55/61`；production video/audio receive与negotiated configuration已完成确定性验收，服务端广告协议/codec能力已登记，下一步执行live全链路 |
+| 13. 真实 Moonlight session runtime | P0 / in_progress | OpenSpec `56/61`；生产媒体接收及协商、服务端能力清单、真实 Desktop 持续解码与本地停止已验证，继续 M1 全链路验收 |
 | 14. macOS 原生输入与生命周期闭环 | P0 / in_progress | OpenSpec `28/29`；确定性实现已完成，M2-M3等待授权Sunshine/物理输入/窗口/多显示器验收 |
 | 15. 原生 HDR/EDR 管线 | P0 / in_progress | OpenSpec `32/33`；确定性实现已完成，M3等待物理HDR/SDR与live compositor验收 |
 | 16. 空间音频运行接线 | P0 macOS subset / in_progress | OpenSpec `34/35`；M3先完成macOS签名、物理route、可听同步与head-tracking验收，其他平台子集冻结 |
@@ -207,7 +208,7 @@
 
 后续从阶段 13 开始，当前第一优先级为 OpenSpec `implement-moonlight-session-runtime`。完成口径改为生产路径接线 + 确定性测试 + 授权 live Sunshine 端到端证据；策略类型、编译成功、launch response 或首帧都不能单独标记产品功能完成。完整依赖与验收门见 `docs/runtime-completion-roadmap.md`。
 
-当前 change 权威进度为 `55/61`：9.7已同步计划、证据与阶段14–20路线图，阶段13的离线/runtime foundation、production video/audio network receiver及`tanmy-white`服务端广告协议/codec inventory已完成。3.7、5.8、6.7、7.7、9.2与9.3保持未完成，因此阶段13仍为`in_progress`；下一执行点为macOS-first M1 Task 2.3，不用后续离线工作替代阶段13 live证据。
+当前 change 进度为 `56/61`。阶段 13 的运行时基础、生产音视频接收、`tanmy-white` 广告能力清单和 5.8 真实持续解码及本地停止已完成。3.7、6.7、7.7、9.2 和 9.3 仍待验收，阶段 13 保持 `in_progress`。下一执行点为 macOS-first M1 Task 2.3。
 
 阶段14 OpenSpec `integrate-macos-native-input-lifecycle`权威进度`28/29`。确定性production integration、normal/五平台Debug+Release、strict/generator/analyzer/ASan/TSan/malloc和独立simulator门均通过，且已推送HEAD上的阶段级离线自验再次通过`470 total / 469 passed / 1 Keychain skip / 0 failed`。6.5仍需授权Sunshine host、物理键盘/鼠标和多显示器，change保持`in_progress`且不可archive；下一可执行工作为创建阶段15 `implement-native-hdr-edr-pipeline`，不以阶段15证据替代6.5。
 
@@ -694,8 +695,8 @@
 
 ## 当前执行点（2026-07-30）
 
-- 阶段13 / OpenSpec `implement-moonlight-session-runtime` 当前权威进度为`55/61`；1.1已按server-advertised protocol/capability inventory完成，不使用Sunshine package-version allowlist。6项live/hardware证据仍未通过，阶段保持`in_progress`；下一执行项为macOS-first M1 Task 2.3。
-- production inventory已安装具体video/audio receiver并通过确定性取消/teardown验收；3.7/5.8/6.7/7.7/9.2/9.3所需授权host或硬件证据保持未完成，不用fixture、编译或离线测试替代。
+- 阶段 13 的 `implement-moonlight-session-runtime` 已完成 `56/61`。1.1 按主机广告能力验收，5.8 的持续解码与本地停止见 `docs/macos-sunshine-live-matrix.md` 的 `fbc90ad` 记录。
+- 3.7、6.7、7.7、9.2、9.3 仍需真实主机或硬件证据，下一执行项为 macOS-first M1 Task 2.3。
 - 阶段14 `integrate-macos-native-input-lifecycle` 当前权威进度`28/29`；阶段级离线自验通过，唯一剩余6.5为授权Sunshine/物理输入/多显示器，不得archive。
 - 阶段15 `implement-native-hdr-edr-pipeline` 权威进度`32/33 in_progress`；1.1至6.4与6.6均完成并封版，已推送HEAD上的阶段级离线自验通过，唯一剩余6.5为授权Sunshine与物理HDR/SDR显示器验收，change不可archive。
 - production graph现在以session/media/decoder generation和presentation revision连接negotiated/decoded metadata、真实lifecycle display snapshot/current headroom、user preference、resolver与actual Metal surface transition，并以presenter UUID lease隔离diagnostic replacement ownership；实际HDR状态也已进入可访问的stream overlay和Settings。该离线证据不证明compositor实际进入EDR、live Sunshine HDR、物理亮度/颜色或跨显示器视觉一致性；6.5物理显示器验收保持未完成。

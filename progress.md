@@ -2,6 +2,7 @@
 
 ## 2026-12-15 macOS first video
 
+- `68e4427` and `fbc90ad` pushed. The extended Desktop test on `fbc90ad` passed in 15.129 seconds. Ten one-second observations grew by 651 frames. A test-driven visibility pause drained 924 packets without publication, then 33 frames arrived on the same generation after resume. Teardown finished four tracked tasks and five resources. Runtime 5.8 complete, 56/61. The broader macOS gate remains at 7/27.
 - Shared-source checks on Xcode 27.2 passed unsigned generic iOS, tvOS and visionOS Debug builds with warnings as errors. No simulator was launched. These results only establish compilation. Strict OpenSpec passed 12/12.
 - Replaced per-packet FEC scans with unique block/shard indexing and one ordered assembly pass. The same four-block fixture passed five times before and after. Standard macOS Debug build passed. Full `/tmp/LuneX-Full-20261215-R1.xcresult` passed 1401/1403, both opt-in tests skipped, zero failures and runtime warnings.
 

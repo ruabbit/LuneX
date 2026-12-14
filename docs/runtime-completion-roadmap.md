@@ -39,7 +39,7 @@ flowchart LR
 
 | 阶段 | 状态 | 已证明 | 尚未证明/阻塞条件 |
 |---|---|---|---|
-| 13 | `in_progress`，OpenSpec `55/61` | identity、pairing/RTSP/control协议实现，production video/audio network receiver、video/audio处理管线、remote input runtime，统一session ownership，`tanmy-white`服务端广告协议/codec能力清单，离线fixture、五平台Debug/Release、ASan/TSan/resource gates | live pairing、`Desktop`启动、持续视频、可听同步音频、host实际接收输入/feedback和完整E2E均无授权证据；媒体FEC恢复与加密媒体仍未实现 |
+| 13 | `in_progress`，OpenSpec `56/61` | 协议、生产音视频接收、输入与统一会话管理，`tanmy-white` 能力清单和 Desktop 持续解码、暂停恢复及本地停止 | 独立身份配对、可听同步音频、主机实际输入反馈、重连、远端终止及完整互操作验收待完成。仍缺视频 FEC 缺片重建 |
 | 14 | `in_progress`，OpenSpec `28/29` | 完成AppKit合同、共享坐标、闭合directive、generation-scoped lifecycle、AppModel/media application、active input coordinator、actual direct/relative capture、balanced cursor ownership、responder/dismantle、stream-view backing/display/live-resize检测、privacy-bounded diagnostics、application/normal/五平台Debug+Release、strict/generator/analyzer/sanitizer/resource及simulator独立门 | 授权Sunshine与鼠标/多显示器硬件证明尚未完成 |
 | 15 | `in_progress`，OpenSpec `32/33` | color/luminance、decoded/Metal frame、shader/readback、surface/display/resolver/presenter、macOS transition矩阵、四平台typed capability/fallback、5.1–5.5 integration、6.1–6.4验证及6.6跟踪封版完成 | 唯一剩余6.5：授权Sunshine、live compositor与物理HDR/SDR显示器证据 |
 | 16 | `in_progress`，OpenSpec `34/35` | canonical布局、真实environment graph/fallback、平台route/entitlement策略、runtime recovery、generation-owned processor/media/AppModel接线、实际状态UI、normal/十配置build、strict/API/analyzer、ASan/TSan/malloc、simulator、合同和阶段自验完成 | 唯一剩余6.6尚无signed provisioning、AirPods、built-in/wired/HDMI、route transition、可听声道/同步和live Sunshine物理证据 |
@@ -48,7 +48,7 @@ flowchart LR
 | 19 | `in_progress`，OpenSpec `complete-native-product-workflows` | host/pairing/catalog/session恢复、多窗口ownership、typed semantics、adaptive/accessibility矩阵及6.1 privacy-bounded failure mapping已有确定性实现和任务级离线验收 | 6.2 workflow string migration、6.3-6.5 diagnostics/export、7.x跨产品回归及signed/physical/live验收仍未完成 |
 | 20 | `pending` | Release配置与sanitizer静态门禁可执行 | 尚无签名发布包、端到端延迟、功耗、热状态、弱网、内存基线与长时真机证据 |
 
-阶段13现在是M1第一执行点：production video/audio receive provider和服务端广告能力inventory已完成，下一步闭合`3.7`、`5.8`、`6.7`、`7.7`、`9.2`、`9.3`。Sunshine package version不是allowlist或前置门；按广告能力和实际行为验证。阶段14–16和19只按M2-M5的macOS依赖顺序推进；阶段17–18冻结。任何后续离线工作都不得把依赖真实host、显示器、音频route、物理输入、assistive technology、签名账户或发布候选的证明标记为通过。
+阶段 13 是 M1 第一执行点。`fbc90ad` 的真实 Desktop 持续解码和本地停止已完成 `5.8`，证据见 `macos-sunshine-live-matrix.md`。下一步闭合 `3.7`、`6.7`、`7.7`、`9.2`、`9.3`。Sunshine 兼容性按广告能力和实际行为验证。阶段 14–16 和 19 按 M2–M5 的 macOS 依赖顺序推进，阶段 17–18 冻结。真实窗口、显示器、音频路由、输入、辅助技术、签名及候选发布验收仍需对应证据。
 
 ## 实施阶段
 
