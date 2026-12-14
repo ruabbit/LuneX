@@ -259,6 +259,11 @@ The macOS candidate SHALL pass native window, display, input, HDR/EDR, audio, pr
 - **THEN** Settings opens through the native application settings affordance with bounded preference groups and persistent changes, while Diagnostics opens on demand with current runtime state and privacy-safe export
 - **AND** inactive runtime telemetry, mobile-only continuity state, and unrelated preferences do not create a sparse or unbounded macOS settings layout
 
+#### Scenario: Library windows cannot pause another workspace's stream
+- **WHEN** one macOS workspace owns a launching or streaming session
+- **THEN** only that workspace SHALL apply its stream lifecycle, focus and drawable geometry to the shared media environment
+- **AND** another workspace's inactive or stale active revision SHALL NOT replace the owner's render policy or input geometry, and a late active revision after stop SHALL NOT reactivate rendering
+
 #### Scenario: Window and display lifecycle acceptance
 - **WHEN** the stream window is occluded, minimized, unfocused, resized, made full screen, or moved across representative displays
 - **THEN** rendering and input ownership follow actual visibility/focus, drawable and pointer transforms match the current surface, cursor ownership remains balanced, and the stream resumes without stale presentation

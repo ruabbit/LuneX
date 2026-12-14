@@ -55,14 +55,15 @@ struct RootView: View {
             onAddHost: presentAddHost
         )
             .onChange(
-                of: appModel.isPlatformStreamLifecycleActive,
+                of: appModel.ownsStreamPresentation(in: workspace),
                 initial: true
             ) { _, isActive in
-                platformLifecycle.setStreamActive(isActive)
-                appModel.applyPlatformLifecycle(platformLifecycle)
+                if platformLifecycle.isStreamActive != isActive {
+                    platformLifecycle.setStreamActive(isActive)
+                }
             }
             .onChange(of: platformLifecycle.revision, initial: true) { _, _ in
-                appModel.applyPlatformLifecycle(platformLifecycle)
+                appModel.applyMacWorkspaceLifecycle(platformLifecycle, in: workspace)
             }
         #else
         navigationRoot

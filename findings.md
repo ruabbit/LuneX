@@ -4,6 +4,8 @@
 
 ### 2026-12-15 macOS first video
 
+- Every macOS workspace previously observed global session activity and forwarded its independent lifecycle to the same AppModel. A Library window could therefore apply a zero drawable while another workspace was streaming. The owner-specific projection now reads the observable session ID before the ignored reservation and the application boundary rechecks ownership. The two-workspace model test covers launch observation, active and inactive non-owner revisions and stale owner delivery after stop. This does not establish a cause for a single-window incident.
+
 - Live `fbc90ad` on `tanmy-white` verified continued media under a simulated visibility transition and clean local stop. The 924 packets drained while decoding was intentionally paused illustrate why a running audio graph does not establish video readiness. This evidence does not test the SwiftUI workspace or AppKit notifications and does not resolve the prior PC-20260610OBZH black screen.
 
 - The production normalized assembler repeatedly scanned previous shards and rechecked completed blocks on every packet. It also kept a second copy of the frame while mutating its dictionaries. A four-block, 512-shard, 512 KiB Debug fixture with a delayed shard and duplicate passed byte-for-byte five times on each implementation. XCTest median duration changed from 642.13 ms to 2.28 ms on the same Mac Studio. This includes data setup and assertions, with no network, decoder or rendering, and cannot be extrapolated to end-to-end latency. Raw repetitions are in `/tmp/LuneX-Assembly-20261215-{before,after}.xcresult`.

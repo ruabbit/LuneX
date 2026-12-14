@@ -1458,7 +1458,8 @@ final class AppModel: ApplicationInputSink {
     func ownsStreamPresentation(
         in workspace: ProductWorkspaceReference
     ) -> Bool {
-        activeStreamOwner(in: workspace) != nil
+        // Observe the session ID even when the reservation is currently absent.
+        hasActiveStreamSession && activeStreamOwner(in: workspace) != nil
     }
 
     func macOSContentMode(
@@ -1468,10 +1469,6 @@ final class AppModel: ApplicationInputSink {
             selectedHost: selectedHost(in: workspace),
             ownsStreamPresentation: ownsStreamPresentation(in: workspace)
         )
-    }
-
-    var isPlatformStreamLifecycleActive: Bool {
-        hasActiveStreamSession
     }
 
     func sessionCommandState(
@@ -1781,6 +1778,18 @@ final class AppModel: ApplicationInputSink {
             )
             logger.error("Failed to load client identity")
         }
+    }
+
+    func applyMacWorkspaceLifecycle(
+        _ lifecycle: PlatformLifecycleState,
+        in workspace: ProductWorkspaceReference
+    ) {
+        if hasActiveStreamSession {
+            guard lifecycle.isStreamActive, ownsStreamPresentation(in: workspace) else { return }
+        } else {
+            guard !lifecycle.isStreamActive else { return }
+        }
+        applyPlatformLifecycle(lifecycle)
     }
 
     func applyPlatformLifecycle(_ lifecycle: PlatformLifecycleState) {

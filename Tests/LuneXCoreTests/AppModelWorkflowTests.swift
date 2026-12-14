@@ -2089,7 +2089,7 @@ final class AppModelWorkflowTests: XCTestCase {
 
         let launchTask = Task { await model.launchSelectedApp() }
         let record = try await waitForSessionStart(provider)
-        XCTAssertTrue(model.isPlatformStreamLifecycleActive)
+        XCTAssertTrue(model.ownsStreamPresentation(in: model.primaryWorkspaceReference))
         XCTAssertFalse(model.session.isStreaming)
         driveSessionToStreaming(
             provider,
@@ -3084,7 +3084,7 @@ final class AppModelWorkflowTests: XCTestCase {
         XCTAssertNil(mediaSnapshot.resourcePhase)
         XCTAssertEqual(mediaSnapshot.activeResourceCount, 0)
         XCTAssertFalse(model.hasActiveStreamSession)
-        XCTAssertFalse(model.isPlatformStreamLifecycleActive)
+        XCTAssertFalse(model.ownsStreamPresentation(in: model.primaryWorkspaceReference))
         XCTAssertFalse(model.macInputSurfacePolicy.admitsInput)
         XCTAssertNil(model.macSessionInputSnapshot().generation)
         XCTAssertEqual(model.renderState.policy, .idle)
@@ -10180,12 +10180,40 @@ final class AppModelWorkflowTests: XCTestCase {
         await model.loadInitialState(in: nonOwnerScene.workspace)
         await model.refreshAppsForSelectedHost(in: nonOwnerScene.workspace)
 
+        let presentationChanges = ObservationChangeRecorder()
+        withObservationTracking {
+            XCTAssertFalse(model.ownsStreamPresentation(in: ownerScene.workspace))
+        } onChange: {
+            presentationChanges.recordChange()
+        }
         let launch = Task {
             await model.launchSelectedApp(in: ownerScene.workspace)
         }
         let record = try await waitForSessionStart(provider)
+        XCTAssertEqual(presentationChanges.count, 1)
+        XCTAssertTrue(model.ownsStreamPresentation(in: ownerScene.workspace))
+        XCTAssertFalse(model.ownsStreamPresentation(in: nonOwnerScene.workspace))
+        let size = PixelSize(width: 2_560, height: 1_440)
+        let stream = makePlatformLifecycle(
+            isStreamActive: true, isVisible: true, isFocused: true, drawableSize: size
+        )
+        let library = makePlatformLifecycle(
+            isStreamActive: false, isVisible: false, isFocused: false, drawableSize: .zero
+        )
+        model.applyMacWorkspaceLifecycle(stream, in: ownerScene.workspace)
+        model.applyMacWorkspaceLifecycle(library, in: nonOwnerScene.workspace)
         driveSessionToStreaming(provider, record: record)
         await waitUntil { model.productSessionActualPhase == .streaming }
+        XCTAssertEqual(model.renderState.policy, .active)
+        XCTAssertEqual(model.renderState.transform.drawableSize, size)
+        XCTAssertEqual(
+            environment.currentLifecycleApplications().last?.directive.videoProcessing,
+            .submitDecodedVideo
+        )
+        library.setStreamActive(true)
+        model.applyMacWorkspaceLifecycle(library, in: nonOwnerScene.workspace)
+        XCTAssertEqual(model.renderState.policy, .active)
+        XCTAssertEqual(model.renderState.transform.drawableSize, size)
         let owner = try XCTUnwrap(model.activeProductSessionOwner)
         XCTAssertEqual(owner.workspace, ownerScene.workspace)
         XCTAssertEqual(
@@ -10222,6 +10250,8 @@ final class AppModelWorkflowTests: XCTestCase {
         let ownerClose = await model.disconnectProductWorkspaceScene(ownerScene)
         XCTAssertEqual(ownerClose, .stoppedSession)
         await launch.value
+        model.applyMacWorkspaceLifecycle(stream, in: ownerScene.workspace)
+        XCTAssertEqual(model.renderState.policy, .idle)
         XCTAssertNil(model.activeProductSessionOwner)
         XCTAssertEqual(provider.currentStoppedSessionIDs(), [record.sessionID])
         XCTAssertEqual(
