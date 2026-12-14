@@ -4,6 +4,8 @@
 
 ### 2026-12-15 macOS first video
 
+- The new recovery policy uses 500 ms as a local retry interval after a successful send, triggered by continuing loss or predicted frames. It preserves the existing single early resume retry. A controlled clock verified the boundary at 499,999,999 and 500,000,000 ns, coalescing while a send is suspended, recovery on IDR, suppression during pause and invalidation of a late completion. The interval is an engineering choice pending live network measurements.
+
 - The old receive metric counted queue evictions only. Both production parsers omit parity packets, so a zero eviction count cannot establish whether media arrived. The active processor also drains packets without assembly when the lifecycle closes. The new counters distinguish these states on demand.
 - `VideoDecodePipeline.beginRecovery` coalesces requests until an IDR arrives. Outside the single resume exception, loss of that IDR can leave continuing predicted frames or incomplete frames unable to trigger another request. This is a code-path finding, not a diagnosis of the October session.
 

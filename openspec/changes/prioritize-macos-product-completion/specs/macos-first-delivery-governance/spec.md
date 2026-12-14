@@ -77,6 +77,12 @@ The client SHALL NOT restrict users through a Sunshine package-version allowlist
 - **AND** on-demand Diagnostics SHALL distinguish parsed data and parity packets, queue discards, assembled access units, frame loss events and the last finite loss reason, lifecycle pause, and keyframe requests and failures
 - **AND** the counts SHALL be scoped to the current receiver or decoder lifetime without storing packet contents or adding per-packet history
 
+#### Scenario: A requested keyframe is lost in transit
+- **WHEN** a keyframe request has completed but the receiver continues to report frame losses or predicted frames without a usable IDR
+- **THEN** the next such event at least 500 ms after the last successful request SHALL trigger another request while the decoder still needs an IDR
+- **AND** sends in flight SHALL coalesce, the existing one-time retry on the first predicted frame after lifecycle resume SHALL remain available, and no idle polling task SHALL be required
+- **AND** pausing, stopping or receiving a replacement keyframe SHALL invalidate stale request completions
+
 #### Scenario: Realtime media receive backlog remains recoverable
 - **WHEN** the production audio or video consumer temporarily falls behind its fixed-capacity datagram event buffer
 - **THEN** the receiver discards the oldest buffered event and retains the newest event

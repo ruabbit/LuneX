@@ -90,6 +90,14 @@ protocol VideoDecodePipelineSnapshotProviding: Sendable {
 actor VideoDecodePipeline {
     typealias DecoderEventSink = @Sendable (VideoDecoderEvent) -> Void
 
+    private enum IDRRequestState: Equatable {
+        case idle
+        case sending
+        case sent(at: UInt64)
+    }
+
+    private static let idrRetryIntervalNanoseconds: UInt64 = 500_000_000
+    private let uptimeNanoseconds: @Sendable () -> UInt64
     private let decoder: VideoDecoder
     private let parameterSetParser: VideoParameterSetParser
     private let idrRequester: any VideoIDRRequesting
@@ -99,7 +107,8 @@ actor VideoDecodePipeline {
     private var lastSessionColorMetadata: VideoColorMetadata?
     private var activeDecoderGeneration: UInt64?
     private var isAwaitingIDR = true
-    private var hasOutstandingIDRRequest = false
+    private var idrRequestState = IDRRequestState.idle
+    private var hasOutstandingIDRRequest: Bool { idrRequestState != .idle }
     private var allowsLifecycleResumeIDRRetry = false
     private var isStopped = false
     private var isLifecyclePaused = false
@@ -129,6 +138,9 @@ actor VideoDecodePipeline {
         decoderFactory: any VideoDecompressionSessionCreating =
             VideoToolboxDecompressionSessionFactory(),
         sampleBufferFactory: VideoSampleBufferFactory? = nil,
+        uptimeNanoseconds: @escaping @Sendable () -> UInt64 = {
+            DispatchTime.now().uptimeNanoseconds
+        },
         decoderEventSink: @escaping DecoderEventSink = { _ in }
     ) throws -> VideoDecodePipeline {
         try configuration.validate()
@@ -146,6 +158,7 @@ actor VideoDecodePipeline {
             parameterSetParser: try VideoParameterSetParser(),
             decoder: decoder,
             idrRequester: idrRequester,
+            uptimeNanoseconds: uptimeNanoseconds,
             eventBridge: bridge
         )
         bridge.attach(pipeline)
@@ -157,12 +170,14 @@ actor VideoDecodePipeline {
         parameterSetParser: VideoParameterSetParser,
         decoder: VideoDecoder,
         idrRequester: any VideoIDRRequesting,
+        uptimeNanoseconds: @escaping @Sendable () -> UInt64,
         eventBridge: VideoDecodePipelineEventBridge
     ) {
         self.configuration = configuration
         self.parameterSetParser = parameterSetParser
         self.decoder = decoder
         self.idrRequester = idrRequester
+        self.uptimeNanoseconds = uptimeNanoseconds
         self.eventBridge = eventBridge
     }
 
@@ -225,7 +240,7 @@ actor VideoDecodePipeline {
         let hadActiveDecoder = activeDecoderGeneration != nil
         activeDecoderGeneration = nil
         isAwaitingIDR = true
-        hasOutstandingIDRRequest = false
+        idrRequestState = .idle
         allowsLifecycleResumeIDRRetry = false
         lifecyclePauseCount &+= 1
         if hadActiveDecoder {
@@ -254,7 +269,7 @@ actor VideoDecodePipeline {
         recoveryGeneration &+= 1
         activeDecoderGeneration = nil
         isAwaitingIDR = true
-        hasOutstandingIDRRequest = false
+        idrRequestState = .idle
         allowsLifecycleResumeIDRRetry = false
         lastParameterSets = nil
         lastSessionColorMetadata = nil
@@ -302,11 +317,6 @@ actor VideoDecodePipeline {
         }
         guard !isAwaitingIDR, let generation = activeDecoderGeneration else {
             droppedAccessUnitCount &+= 1
-            if hasOutstandingIDRRequest,
-               allowsLifecycleResumeIDRRetry {
-                allowsLifecycleResumeIDRRetry = false
-                hasOutstandingIDRRequest = false
-            }
             try await beginRecovery(.missingInitialIDR)
             return .dropped(frameIndex: accessUnit.frameIndex, reason: .awaitingIDR)
         }
@@ -338,7 +348,8 @@ actor VideoDecodePipeline {
         _ accessUnit: VideoAccessUnit
     ) async throws -> VideoDecodePipelineResult {
         let token = lifecycleToken
-        hasOutstandingIDRRequest = false
+        recoveryGeneration &+= 1
+        idrRequestState = .idle
         allowsLifecycleResumeIDRRetry = false
         let parameterSets: VideoParameterSets
         do {
@@ -403,7 +414,7 @@ actor VideoDecodePipeline {
             throw error
         }
         isAwaitingIDR = false
-        hasOutstandingIDRRequest = false
+        idrRequestState = .idle
         recoveryGeneration &+= 1
         return .submitted(
             frameIndex: accessUnit.frameIndex,
@@ -453,25 +464,40 @@ actor VideoDecodePipeline {
               !isLifecyclePaused,
               lifecycleToken == token,
               recoveryGeneration == recovery else { return }
-        guard !hasOutstandingIDRRequest else { return }
-
-        hasOutstandingIDRRequest = true
-        idrRequestCount &+= 1
+        switch idrRequestState {
+        case .idle:
+            break
+        case .sending:
+            return
+        case let .sent(sentAt):
+            // Reliable control delivery cannot guarantee arrival of the UDP keyframe.
+            // Retry only on fresh evidence that the stream still needs one.
+            switch reason {
+            case .missingInitialIDR, .packetLoss: break
+            default: return
+            }
+            let now = uptimeNanoseconds()
+            let retryAfterResume = reason == .missingInitialIDR && allowsLifecycleResumeIDRRetry
+            guard retryAfterResume || (now >= sentAt
+                && now - sentAt >= Self.idrRetryIntervalNanoseconds) else { return }
+            allowsLifecycleResumeIDRRetry = false
+        }
+        idrRequestState = .sending
+        idrRequestCount = Self.saturatedIncrement(idrRequestCount)
         do {
             try await idrRequester.requestIDR()
         } catch {
             guard !isStopped,
                   lifecycleToken == token,
                   recoveryGeneration == recovery else { return }
-            if !isStopped {
-                hasOutstandingIDRRequest = false
-                idrRequestFailureCount &+= 1
-            }
+            idrRequestState = .idle
+            idrRequestFailureCount = Self.saturatedIncrement(idrRequestFailureCount)
             throw error
         }
         guard !isStopped,
               lifecycleToken == token,
               recoveryGeneration == recovery else { return }
+        idrRequestState = .sent(at: uptimeNanoseconds())
     }
 
     private static func isRecoverableSubmissionError(_ error: VideoDecoderError) -> Bool {

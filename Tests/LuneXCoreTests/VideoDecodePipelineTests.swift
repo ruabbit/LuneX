@@ -185,6 +185,98 @@ final class VideoDecodePipelineTests: XCTestCase {
         await pipeline.stop()
     }
 
+    func testMissingKeyframeRetriesOnlyOnNewLossOrPredictedFramesAfterInterval() async throws {
+        let fixture = try loadFixture()
+        let clock = PipelineClock()
+        let requester = PipelineIDRRequester()
+        let pipeline = try makePipeline(
+            codec: .h264,
+            colorMetadata: .rec709VideoRange(),
+            requester: requester,
+            factory: PipelineSessionFactory(),
+            uptimeNanoseconds: clock.read
+        )
+        let loss = VideoAccessUnitAssemblyEvent.frameLost(VideoFrameLoss(
+            firstFrameIndex: 1, lastFrameIndex: 1, reason: .superseded, requiresIDR: true
+        ))
+        let predicted = VideoAccessUnitAssemblyEvent.accessUnit(try accessUnit(
+            frameIndex: 2, codec: .h264, frameType: .predicted,
+            payloadHex: fixture.h264.accessUnitHex
+        ))
+        _ = try await pipeline.consume(loss)
+        clock.set(499_999_999)
+        _ = try await pipeline.consume(predicted)
+        _ = try await pipeline.consume(loss)
+        var snapshot = await pipeline.snapshot()
+        XCTAssertEqual(snapshot.idrRequestCount, 1)
+
+        clock.set(500_000_000)
+        _ = try await pipeline.consume(.packetDiscarded(.duplicate))
+        snapshot = await pipeline.snapshot()
+        XCTAssertEqual(snapshot.idrRequestCount, 1)
+        _ = try await pipeline.consume(loss)
+        _ = try await pipeline.consume(predicted)
+        snapshot = await pipeline.snapshot()
+        XCTAssertEqual(snapshot.idrRequestCount, 2)
+        clock.set(1_000_000_000)
+        _ = try await pipeline.consume(predicted)
+        snapshot = await pipeline.snapshot()
+        XCTAssertEqual(snapshot.idrRequestCount, 3)
+        XCTAssertTrue(snapshot.hasOutstandingIDRRequest)
+        XCTAssertEqual(snapshot.submittedAccessUnitCount, 0)
+
+        _ = try await pipeline.consume(.accessUnit(try accessUnit(
+            frameIndex: 3, codec: .h264, frameType: .instantaneousDecoderRefresh,
+            payloadHex: fixture.h264.accessUnitHex
+        )))
+        snapshot = await pipeline.snapshot()
+        XCTAssertFalse(snapshot.hasOutstandingIDRRequest)
+        XCTAssertFalse(snapshot.isAwaitingIDR)
+        XCTAssertEqual(snapshot.submittedAccessUnitCount, 1)
+        _ = try await pipeline.consume(loss)
+        await pipeline.pauseForLifecycle()
+        clock.set(2_000_000_000)
+        _ = try await pipeline.consume(loss)
+        _ = try await pipeline.consume(predicted)
+        snapshot = await pipeline.snapshot()
+        XCTAssertFalse(snapshot.hasOutstandingIDRRequest)
+        let sends = await requester.count
+        XCTAssertEqual(sends, 4)
+        await pipeline.stop()
+    }
+
+    func testLateIDRSendCannotRearmRecoveryAfterKeyframeArrival() async throws {
+        let fixture = try loadFixture()
+        let requester = SuspendedPipelineIDRRequester()
+        let clock = PipelineClock()
+        let pipeline = try makePipeline(
+            codec: .h264,
+            colorMetadata: .rec709VideoRange(),
+            requester: requester,
+            factory: PipelineSessionFactory(),
+            uptimeNanoseconds: clock.read
+        )
+        let loss = VideoAccessUnitAssemblyEvent.frameLost(VideoFrameLoss(
+            firstFrameIndex: 1, lastFrameIndex: 1, reason: .superseded, requiresIDR: true
+        ))
+        let recovery = Task { try await pipeline.consume(loss) }
+        try await waitUntil { await requester.count == 1 }
+        clock.set(2_000_000_000)
+        _ = try await pipeline.consume(loss)
+        _ = try await pipeline.consume(.accessUnit(try accessUnit(
+            frameIndex: 2, codec: .h264, frameType: .instantaneousDecoderRefresh,
+            payloadHex: fixture.h264.accessUnitHex
+        )))
+        await requester.resume()
+        _ = try await recovery.value
+        let sends = await requester.count
+        XCTAssertEqual(sends, 1)
+        let snapshot = await pipeline.snapshot()
+        XCTAssertFalse(snapshot.isAwaitingIDR)
+        XCTAssertFalse(snapshot.hasOutstandingIDRRequest)
+        await pipeline.stop()
+    }
+
     func testColorMetadataChangeRebuildsHEVCGenerationOnNextIDR() async throws {
         let fixture = try loadFixture()
         let requester = PipelineIDRRequester()
@@ -590,6 +682,7 @@ final class VideoDecodePipelineTests: XCTestCase {
         colorMetadata: VideoColorMetadata,
         requester: any VideoIDRRequesting,
         factory: any VideoDecompressionSessionCreating,
+        uptimeNanoseconds: @escaping @Sendable () -> UInt64 = { 0 },
         eventSink: @escaping VideoDecodePipeline.DecoderEventSink = { _ in }
     ) throws -> VideoDecodePipeline {
         try VideoDecodePipeline.make(
@@ -603,6 +696,7 @@ final class VideoDecodePipelineTests: XCTestCase {
             ),
             idrRequester: requester,
             decoderFactory: factory,
+            uptimeNanoseconds: uptimeNanoseconds,
             decoderEventSink: eventSink
         )
     }
@@ -646,6 +740,14 @@ final class VideoDecodePipelineTests: XCTestCase {
     }
 }
 
+private final class PipelineClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var now: UInt64 = 0
+
+    func read() -> UInt64 { lock.withLock { now } }
+    func set(_ value: UInt64) { lock.withLock { now = value } }
+}
+
 private actor PipelineIDRRequester: VideoIDRRequesting {
     private(set) var count = 0
 
@@ -660,6 +762,7 @@ private actor SuspendedPipelineIDRRequester: VideoIDRRequesting {
 
     func requestIDR() async throws {
         count += 1
+        guard count == 1 else { return }
         await withCheckedContinuation { continuation in
             self.continuation = continuation
         }
