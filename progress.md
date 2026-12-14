@@ -2,6 +2,9 @@
 
 ## 2026-12-15 macOS first video
 
+- Shared-source checks on Xcode 27.2 passed unsigned generic iOS, tvOS and visionOS Debug builds with warnings as errors. No simulator was launched. These results only establish compilation. Strict OpenSpec passed 12/12.
+- Replaced per-packet FEC scans with unique block/shard indexing and one ordered assembly pass. The same four-block fixture passed five times before and after. Standard macOS Debug build passed. Full `/tmp/LuneX-Full-20261215-R1.xcresult` passed 1401/1403, both opt-in tests skipped, zero failures and runtime warnings.
+
 - `20a2eed` pushed and verified on `tanmy-white` Desktop via the opt-in file-backed macOS XCTest. 47 decoded, 46 published, 0 frame loss events, audio running, local teardown and repeated stop passed. See `docs/macos-sunshine-live-matrix.md`. No residual app, xctest or xcodebuild process.
 
 - IDR recovery now separates an in-flight control send from a delivered request awaiting a UDP frame. `/tmp/LuneX-IDR-20261215-R1.xcresult` passed 191 tests with one opt-in skip, zero failures and zero runtime warnings. macOS Debug built with warnings as errors. OpenSpec strict passed 12/12. Computer Use denied LuneX access, so the AppKit window remains unverified.

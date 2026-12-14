@@ -3263,6 +3263,48 @@ final class SessionMediaEnvironmentTests: XCTestCase {
         })
     }
 
+    func testLargeFECFrameWaitsForMissingShardAndPreservesOrderAcrossFourBlocks() throws {
+        var assembler = try NormalizedVideoAccessUnitAssembler(codec: .h264)
+        let header = Data([0x01, 0x00, 0x00, 0x02, 0x00, 0x04, 0x00, 0x00])
+        let shardCount = 128
+        var expected = Data()
+        var packets: [ReceivedVideoPacket] = []
+        for index in 0..<(4 * shardCount) {
+            let block = UInt8(index / shardCount)
+            let shard = index % shardCount
+            var bytes = Data(repeating: UInt8(shard), count: 1_024)
+            bytes[0] = block
+            expected.append(bytes)
+            packets.append(ReceivedVideoPacket(
+                sequenceNumber: UInt32(index + Int(block) * 32),
+                frameIndex: 100, rtpTimestamp: 90_000,
+                receiveTimeNanoseconds: UInt64(index),
+                isFirstPacket: index == 0, isLastPacket: index == 4 * shardCount - 1,
+                payload: index == 0 ? header + bytes : bytes,
+                fecBlockIndex: block, lastFECBlockIndex: 3,
+                fecShardIndex: shard, dataShardCount: shardCount,
+                parityShardCount: 32, fecPercentage: 25
+            ))
+        }
+        let delayed = packets.remove(at: 3 * shardCount + 7)
+        let last = packets.removeLast()
+        XCTAssertTrue(assembler.ingest(last).isEmpty)
+        for packet in packets {
+            XCTAssertTrue(assembler.ingest(packet).isEmpty)
+        }
+        var duplicate = packets[100]
+        duplicate.receiveTimeNanoseconds += 1_000
+        XCTAssertEqual(assembler.ingest(duplicate), [.packetDiscarded(.duplicate)])
+        let events = assembler.ingest(delayed)
+        XCTAssertEqual(events.count, 1)
+        guard case let .accessUnit(unit) = events.first else {
+            return XCTFail("The final missing shard should complete the frame.")
+        }
+        XCTAssertEqual(unit.packetCount, 512)
+        XCTAssertEqual(unit.payload, expected)
+        XCTAssertTrue(assembler.finish().isEmpty)
+    }
+
     func testNormalizedAssemblerAcceptsDifferentShardCountsPerFECBlock() throws {
         var assembler = try NormalizedVideoAccessUnitAssembler(codec: .h264)
         let header = Data([0x01, 0x00, 0x00, 0x02, 0x03, 0x00, 0x00, 0x00])

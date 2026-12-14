@@ -218,6 +218,7 @@ Every production network URL SHALL preserve the parsed endpoint port even when t
 - **WHEN** parity shards are discarded and their original stream sequence numbers leave gaps between valid data shards
 - **THEN** LuneX SHALL assemble a frame by validated FEC block/shard order rather than requiring raw sequence-number contiguity
 - **AND** a frame with missing data shards, block-envelope violations, metadata drift, or conflicting shard content SHALL fail closed and request recovery instead of emitting a partial access unit
+- **AND** the production assembler SHALL index unique data shards as they arrive, without rescanning completed blocks per packet, and tolerate an identical duplicate while waiting for a delayed final shard
 
 #### Scenario: End-to-end workflow passes
 - **WHEN** the exact candidate completes the full authorized Sunshine workflow with sustained media and actual host-received input

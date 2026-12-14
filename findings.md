@@ -4,6 +4,8 @@
 
 ### 2026-12-15 macOS first video
 
+- The production normalized assembler repeatedly scanned previous shards and rechecked completed blocks on every packet. It also kept a second copy of the frame while mutating its dictionaries. A four-block, 512-shard, 512 KiB Debug fixture with a delayed shard and duplicate passed byte-for-byte five times on each implementation. XCTest median duration changed from 642.13 ms to 2.28 ms on the same Mac Studio. This includes data setup and assertions, with no network, decoder or rendering, and cannot be extrapolated to end-to-end latency. Raw repetitions are in `/tmp/LuneX-Assembly-20261215-{before,after}.xcresult`.
+
 - The new recovery policy uses 500 ms as a local retry interval after a successful send, triggered by continuing loss or predicted frames. It preserves the existing single early resume retry. A controlled clock verified the boundary at 499,999,999 and 500,000,000 ns, coalescing while a send is suspended, recovery on IDR, suppression during pause and invalidation of a late completion. The interval is an engineering choice pending live network measurements.
 
 - The old receive metric counted queue evictions only. Both production parsers omit parity packets, so a zero eviction count cannot establish whether media arrived. The active processor also drains packets without assembly when the lifecycle closes. The new counters distinguish these states on demand.

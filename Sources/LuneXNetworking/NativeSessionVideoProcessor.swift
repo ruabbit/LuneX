@@ -264,6 +264,11 @@ actor NativeSessionVideoProcessor: SessionVideoProcessing,
 }
 
 struct NormalizedVideoAccessUnitAssembler: Sendable {
+    private struct ShardKey: Hashable, Sendable {
+        let block: UInt8
+        let index: Int
+    }
+
     private struct FECBlockMetadata: Equatable, Sendable {
         var dataShardCount: Int
         var parityShardCount: Int
@@ -279,6 +284,8 @@ struct NormalizedVideoAccessUnitAssembler: Sendable {
         var usesFEC: Bool
         var lastFECBlockIndex: UInt8
         var fecBlockMetadata: [UInt8: FECBlockMetadata]
+        var sequenceByShard: [ShardKey: UInt32] = [:]
+        var expectedDataPackets = 0
         var firstSequenceNumber: UInt32?
         var lastSequenceNumber: UInt32?
         var packets: [UInt32: ReceivedVideoPacket]
@@ -352,15 +359,10 @@ struct NormalizedVideoAccessUnitAssembler: Sendable {
             )
         }
         guard var frame = currentFrame else { return events }
+        // Release the stored copy before mutating the packet dictionaries.
+        currentFrame = nil
         guard frame.rtpTimestamp == packet.rtpTimestamp else {
-            events.append(.frameLost(loss(
-                first: frame.frameIndex,
-                last: frame.frameIndex,
-                reason: .inconsistentFrameMetadata
-            )))
-            currentFrame = nil
-            expectedFrameIndex = frame.frameIndex &+ 1
-            return events
+            return invalidate(&events, frame: frame, reason: .inconsistentFrameMetadata)
         }
         guard frame.usesFEC == (packet.parityShardCount > 0),
               !frame.usesFEC || (
@@ -368,6 +370,7 @@ struct NormalizedVideoAccessUnitAssembler: Sendable {
                   && packet.lastFECBlockIndex <= 3
                   && packet.fecBlockIndex <= packet.lastFECBlockIndex
                   && packet.dataShardCount > 0
+                  && packet.dataShardCount <= 1_023
                   && packet.parityShardCount > 0
                   && packet.fecPercentage >= 0
                   && packet.fecPercentage <= 255
@@ -392,53 +395,34 @@ struct NormalizedVideoAccessUnitAssembler: Sendable {
                 }
             } else {
                 frame.fecBlockMetadata[packet.fecBlockIndex] = metadata
+                frame.expectedDataPackets += metadata.dataShardCount
             }
         }
 
         if let existing = frame.packets[packet.sequenceNumber] {
-            if hasSameWireContent(existing, packet) {
-                events.append(.packetDiscarded(.duplicate))
-            } else {
-                events.append(.frameLost(loss(
-                    first: frame.frameIndex,
-                    last: frame.frameIndex,
-                    reason: .conflictingDuplicate
-                )))
-                currentFrame = nil
-                expectedFrameIndex = frame.frameIndex &+ 1
+            guard hasSameWireContent(existing, packet) else {
+                return invalidate(&events, frame: frame, reason: .conflictingDuplicate)
             }
+            currentFrame = frame
+            events.append(.packetDiscarded(.duplicate))
             return events
         }
-        if frame.usesFEC,
-           let existing = frame.packets.values.first(where: {
-               $0.fecBlockIndex == packet.fecBlockIndex
-                   && $0.fecShardIndex == packet.fecShardIndex
-           }) {
-            if hasSameWireContent(existing, packet) {
-                events.append(.packetDiscarded(.duplicate))
-            } else {
-                events.append(.frameLost(loss(
-                    first: frame.frameIndex,
-                    last: frame.frameIndex,
-                    reason: .conflictingDuplicate
-                )))
-                currentFrame = nil
-                expectedFrameIndex = frame.frameIndex &+ 1
+        if frame.usesFEC {
+            let key = ShardKey(block: packet.fecBlockIndex, index: packet.fecShardIndex)
+            guard frame.sequenceByShard[key] == nil else {
+                return invalidate(&events, frame: frame, reason: .conflictingDuplicate)
             }
-            return events
+            frame.sequenceByShard[key] = packet.sequenceNumber
         }
         guard frame.packets.count < limits.maximumPacketsPerFrame,
               frame.payloadBytes <= limits.maximumAccessUnitBytes - packet.payload.count else {
-            events.append(.frameLost(loss(
-                first: frame.frameIndex,
-                last: frame.frameIndex,
+            return invalidate(
+                &events,
+                frame: frame,
                 reason: frame.packets.count >= limits.maximumPacketsPerFrame
                     ? .packetCapacityExceeded
                     : .accessUnitTooLarge
-            )))
-            currentFrame = nil
-            expectedFrameIndex = frame.frameIndex &+ 1
-            return events
+            )
         }
 
         if packet.isFirstPacket {
@@ -465,9 +449,10 @@ struct NormalizedVideoAccessUnitAssembler: Sendable {
             frame.lastReceiveTimeNanoseconds,
             packet.receiveTimeNanoseconds
         )
-        currentFrame = frame
-
-        guard isComplete(frame) else { return events }
+        guard isComplete(frame) else {
+            currentFrame = frame
+            return events
+        }
         do {
             events.append(.accessUnit(try assemble(frame)))
         } catch {
@@ -477,7 +462,6 @@ struct NormalizedVideoAccessUnitAssembler: Sendable {
                 reason: .invalidFrameHeader
             )))
         }
-        currentFrame = nil
         expectedFrameIndex = frame.frameIndex &+ 1
         return events
     }
@@ -514,25 +498,10 @@ struct NormalizedVideoAccessUnitAssembler: Sendable {
 
     private func isComplete(_ frame: FrameAssembly) -> Bool {
         if frame.usesFEC {
-            for blockIndex in 0...frame.lastFECBlockIndex {
-                let blockPackets = frame.packets.values.filter {
-                    $0.fecBlockIndex == blockIndex
-                }
-                guard let first = blockPackets.first,
-                      blockPackets.count == first.dataShardCount,
-                      first.dataShardCount > 0,
-                      blockPackets.allSatisfy({
-                      $0.dataShardCount == first.dataShardCount
-                              && $0.parityShardCount == first.parityShardCount
-                              && $0.fecPercentage == first.fecPercentage
-                      }) else { return false }
-                for shardIndex in 0..<first.dataShardCount {
-                    guard blockPackets.contains(where: {
-                        $0.fecShardIndex == shardIndex
-                    }) else { return false }
-                }
-            }
-            return frame.firstSequenceNumber != nil
+            // Ingest enforces unique, in-range shards and stable counts per block.
+            return frame.fecBlockMetadata.count == Int(frame.lastFECBlockIndex) + 1
+                && frame.packets.count == frame.expectedDataPackets
+                && frame.firstSequenceNumber != nil
                 && frame.lastSequenceNumber != nil
         }
         guard let first = frame.firstSequenceNumber,
@@ -550,11 +519,22 @@ struct NormalizedVideoAccessUnitAssembler: Sendable {
     private func assemble(_ frame: FrameAssembly) throws -> VideoAccessUnit {
         let orderedPackets: [ReceivedVideoPacket]
         if frame.usesFEC {
-            orderedPackets = (0...frame.lastFECBlockIndex).flatMap { blockIndex in
-                frame.packets.values
-                    .filter { $0.fecBlockIndex == blockIndex }
-                    .sorted { $0.fecShardIndex < $1.fecShardIndex }
+            var ordered: [ReceivedVideoPacket] = []
+            ordered.reserveCapacity(frame.packets.count)
+            for block in 0...frame.lastFECBlockIndex {
+                guard let metadata = frame.fecBlockMetadata[block] else {
+                    throw NormalizedVideoAssemblyError.invalidPacket
+                }
+                for index in 0..<metadata.dataShardCount {
+                    let key = ShardKey(block: block, index: index)
+                    guard let sequence = frame.sequenceByShard[key],
+                          let packet = frame.packets[sequence] else {
+                        throw NormalizedVideoAssemblyError.invalidPacket
+                    }
+                    ordered.append(packet)
+                }
             }
+            orderedPackets = ordered
         } else {
             guard let firstSequence = frame.firstSequenceNumber,
                   let lastSequence = frame.lastSequenceNumber,
