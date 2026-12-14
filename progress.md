@@ -1,5 +1,9 @@
 # LuneX 进度日志
 
+## 2026-12-15 macOS first video
+
+- Resumed at `37a2ab6` with Xcode 27.2 (27B52). Added connection stage and generation-scoped packet, assembly, loss and recovery diagnostics. First sandbox run blocked Metal compilation and Swift macros. Outside the sandbox, `/tmp/LuneX-FirstVideo-20261215-R2.xcresult` passed 192/193 with one opt-in skip and zero runtime warnings. Keychain and live XCTest opt-ins stayed disabled. Standard unsigned Debug macOS build succeeded, OpenSpec strict 12/12. Live first video remains open.
+
 ## 2026-10-29 audit remediation
 
 - Final full R2 passed **1400 total / 1398 passed / 2 explicit opt-in skips / 0 failed**, zero xcresult runtime warnings, at `/tmp/LuneX-AuditFull-20261029-R2.xcresult`. The skipped gates are real Keychain and live-host automation. OpenSpec strict remains 12/12. Standard-path macOS Debug App build succeeded with the existing file identity fallback.

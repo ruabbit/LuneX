@@ -15,6 +15,11 @@
 - 使用 Git 进行版本控制，远程仓库为 `git@github.com:ruabbit/LuneX.git`；`references/` 是本机只读研究材料，不纳入版本库。
 - 若缺少 tvOS/visionOS 等 simulator runtime，应安装并继续验证，不把缺失 runtime 当作长期限制。
 
+## 2026-12-15 macOS 首帧排障
+
+- M1 2.3 / M2 3.1 继续开放。先区分 UDP 数据、组帧、关键帧和生命周期，再验证丢失关键帧后的恢复。
+- 在标准 Debug 客户端单实例复测 Desktop，分别记录首帧、持续播放和本地断开。实机拖出窗口、音频路由与同步仍需单独验收。
+
 ## 阶段
 
 | 阶段 | 状态 | 产出 |

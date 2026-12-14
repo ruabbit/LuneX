@@ -71,6 +71,12 @@ The client SHALL NOT restrict users through a Sunshine package-version allowlist
 - **AND** bounded overload does not silently discard the accumulated Relative displacement
 - **AND** every active AppKit capture surface participates in replacement-safe window mouse-movement delivery ownership, restoring the prior window policy only after the final owner detaches
 
+#### Scenario: First video progress is visible on macOS
+- **WHEN** the macOS workspace is connecting to a stream
+- **THEN** it SHALL display the pending connection stage without requiring the controls to be open
+- **AND** on-demand Diagnostics SHALL distinguish parsed data and parity packets, queue discards, assembled access units, frame loss events and the last finite loss reason, lifecycle pause, and keyframe requests and failures
+- **AND** the counts SHALL be scoped to the current receiver or decoder lifetime without storing packet contents or adding per-packet history
+
 #### Scenario: Realtime media receive backlog remains recoverable
 - **WHEN** the production audio or video consumer temporarily falls behind its fixed-capacity datagram event buffer
 - **THEN** the receiver discards the oldest buffered event and retains the newest event

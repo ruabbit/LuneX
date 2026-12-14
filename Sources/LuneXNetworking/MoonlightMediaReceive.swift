@@ -243,6 +243,29 @@ struct MoonlightMediaReceiveSnapshot: Equatable, Sendable {
     var generation: UInt64
     var isActive: Bool
     var discardedEventCount: UInt64
+    var dataPacketCount: UInt64 = 0
+    var parityPacketCount: UInt64 = 0
+}
+
+// Each receive loop keeps its own counters, even while a replacement starts.
+private final class MediaPacketCounts: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data: UInt64 = 0
+    private var parity: UInt64 = 0
+
+    func record(isParity: Bool) {
+        lock.withLock {
+            if isParity {
+                if parity < .max { parity += 1 }
+            } else if data < .max {
+                data += 1
+            }
+        }
+    }
+
+    func snapshot() -> (data: UInt64, parity: UInt64) {
+        lock.withLock { (data, parity) }
+    }
 }
 
 private struct MoonlightDatagramPing: Sendable {
@@ -426,6 +449,7 @@ private actor MoonlightDatagramReceiveRuntime<Event: Sendable> {
     private let timeProvider: MoonlightMediaReceiveTimeProvider
     private var generation: UInt64 = 0
     private var discardedEventCount: UInt64 = 0
+    private var packetCounts = MediaPacketCounts()
     private var active: ActiveSession?
 
     init(
@@ -483,6 +507,7 @@ private actor MoonlightDatagramReceiveRuntime<Event: Sendable> {
             let token = UUID()
             generation &+= 1
             discardedEventCount = 0
+            packetCounts = MediaPacketCounts()
             active = ActiveSession(
                 sessionID: sessionID,
                 token: token,
@@ -521,11 +546,14 @@ private actor MoonlightDatagramReceiveRuntime<Event: Sendable> {
     }
 
     func snapshot() -> MoonlightMediaReceiveSnapshot {
-        MoonlightMediaReceiveSnapshot(
+        let counts = packetCounts.snapshot()
+        return MoonlightMediaReceiveSnapshot(
             sessionID: active?.sessionID,
             generation: generation,
             isActive: active != nil,
-            discardedEventCount: discardedEventCount
+            discardedEventCount: discardedEventCount,
+            dataPacketCount: counts.data,
+            parityPacketCount: counts.parity
         )
     }
 
@@ -539,6 +567,8 @@ private actor MoonlightDatagramReceiveRuntime<Event: Sendable> {
         initialPingSequence: UInt32,
         transform: @escaping Transform
     ) async {
+        guard active?.token == token else { return }
+        let counts = packetCounts
         do {
             if !isConnected {
                 try await channel.connect(timeout: timing.connectTimeout)
@@ -559,6 +589,7 @@ private actor MoonlightDatagramReceiveRuntime<Event: Sendable> {
                         maximumDatagramBytes: maximumDatagramBytes,
                         timeProvider: self.timeProvider,
                         overflowPolicy: self.overflowPolicy,
+                        counts: counts,
                         discardObserver: {
                             await self.recordDiscardedEvent(token: token)
                         },
@@ -634,6 +665,7 @@ private actor MoonlightDatagramReceiveRuntime<Event: Sendable> {
         maximumDatagramBytes: Int,
         timeProvider: @escaping MoonlightMediaReceiveTimeProvider,
         overflowPolicy: MoonlightDatagramBufferOverflowPolicy,
+        counts: MediaPacketCounts,
         discardObserver: @escaping @Sendable () async -> Void,
         transform: @escaping Transform
     ) async throws {
@@ -646,12 +678,12 @@ private actor MoonlightDatagramReceiveRuntime<Event: Sendable> {
             guard !chunk.data.isEmpty else {
                 throw NetworkChannelError.closed
             }
-            guard let event = try transform(
+            let parsed = try transform(
                 chunk.data,
                 timeProvider()
-            ) else {
-                continue
-            }
+            )
+            counts.record(isParity: parsed == nil)
+            guard let event = parsed else { continue }
             switch continuation.yield(event) {
             case .enqueued:
                 break

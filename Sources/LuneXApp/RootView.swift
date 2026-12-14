@@ -1599,6 +1599,16 @@ struct StreamWorkspaceView: View {
                 .ignoresSafeArea()
             #endif
 
+                #if os(macOS)
+                if case .connecting = appModel.session.phase {
+                    ProgressView(appModel.session.phase.label)
+                        .foregroundStyle(.white)
+                        .tint(.white)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .allowsHitTesting(false)
+                }
+                #endif
+
                 if appModel.streamOverlayVisibility(in: workspace) == .visible {
                     Group {
                         #if os(tvOS)
@@ -2604,16 +2614,24 @@ struct DiagnosticsView: View {
                     if let receive = realtimeSnapshot.videoReceive {
                         LabeledContent(
                             "Video receive",
-                            value: "\(receive.discardedEventCount) obsolete events discarded"
+                            value: "\(receive.dataPacketCount) data, \(receive.parityPacketCount) parity, \(receive.discardedEventCount) queue drops"
                         )
                     }
                     if let receive = realtimeSnapshot.audioReceive {
                         LabeledContent(
                             "Audio receive",
-                            value: "\(receive.discardedEventCount) obsolete events discarded"
+                            value: "\(receive.dataPacketCount) data, \(receive.parityPacketCount) parity, \(receive.discardedEventCount) queue drops"
                         )
                     }
                     if let decode = realtimeSnapshot.videoDecode {
+                        LabeledContent(
+                            "Video assembly",
+                            value: "\(decode.assembledAccessUnitCount) complete, \(decode.frameLossEventCount) loss events, last: \(decode.lastFrameLossReason?.rawValue ?? "none")"
+                        )
+                        LabeledContent(
+                            "Video recovery",
+                            value: "\(decode.isLifecyclePaused ? "Paused" : decode.isAwaitingIDR ? "Waiting for keyframe" : "Ready"), \(decode.idrRequestCount) IDR requests, \(decode.idrRequestFailureCount) failed"
+                        )
                         LabeledContent(
                             "Video decode",
                             value: "\(decode.submittedAccessUnitCount) submitted, \(decode.decodedFrameCount) decoded, \(decode.droppedAccessUnitCount) access-unit drops, \(decode.decoderDroppedFrameCount) frame drops, \(decode.decoderFailureCount) failures"

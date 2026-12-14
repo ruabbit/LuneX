@@ -2,6 +2,11 @@
 
 ## 使用方式
 
+### 2026-12-15 macOS first video
+
+- The old receive metric counted queue evictions only. Both production parsers omit parity packets, so a zero eviction count cannot establish whether media arrived. The active processor also drains packets without assembly when the lifecycle closes. The new counters distinguish these states on demand.
+- `VideoDecodePipeline.beginRecovery` coalesces requests until an IDR arrives. Outside the single resume exception, loss of that IDR can leave continuing predicted frames or incomplete frames unable to trigger another request. This is a code-path finding, not a diagnosis of the October session.
+
 ### 2026-10-29 audit correction and diagnostic boundary
 
 - Final standard-path product smoke test stayed in `Connecting: Waiting for Video` on PC-20260610OBZH with zero submitted/decoded/published/presented frames. The live failure is upstream of observed presentation, but current counters do not distinguish absent UDP packets from incomplete access units/IDR. No root cause is claimed. Local Disconnect returned to Library cleanly in the same PID. Keep this new live discriminator ahead of further UI polishing.

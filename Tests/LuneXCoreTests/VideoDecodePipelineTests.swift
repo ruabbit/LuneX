@@ -178,6 +178,9 @@ final class VideoDecodePipelineTests: XCTestCase {
         XCTAssertFalse(snapshot.hasOutstandingIDRRequest)
         XCTAssertEqual(snapshot.idrRequestCount, 1)
         XCTAssertEqual(snapshot.droppedAccessUnitCount, 1)
+        XCTAssertEqual(snapshot.assembledAccessUnitCount, 3)
+        XCTAssertEqual(snapshot.frameLossEventCount, 2)
+        XCTAssertEqual(snapshot.lastFrameLossReason, .superseded)
         XCTAssertEqual(snapshot.decoderResetCount, 0)
         await pipeline.stop()
     }

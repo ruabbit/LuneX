@@ -78,6 +78,9 @@ struct VideoDecodePipelineSnapshot: Equatable, Sendable {
     var teardownCount: UInt64
     var lifecyclePauseCount: UInt64
     var lifecycleResumeCount: UInt64
+    var assembledAccessUnitCount: UInt64 = 0
+    var frameLossEventCount: UInt64 = 0
+    var lastFrameLossReason: VideoFrameLossReason?
 }
 
 protocol VideoDecodePipelineSnapshotProviding: Sendable {
@@ -116,6 +119,9 @@ actor VideoDecodePipeline {
     private var teardownCount: UInt64 = 0
     private var lifecyclePauseCount: UInt64 = 0
     private var lifecycleResumeCount: UInt64 = 0
+    private var assembledAccessUnitCount: UInt64 = 0
+    private var frameLossEventCount: UInt64 = 0
+    private var lastFrameLossReason: VideoFrameLossReason?
 
     static func make(
         configuration: NegotiatedVideoStreamConfiguration,
@@ -182,8 +188,11 @@ actor VideoDecodePipeline {
         }
         switch event {
         case let .accessUnit(accessUnit):
+            assembledAccessUnitCount = Self.saturatedIncrement(assembledAccessUnitCount)
             return try await submit(accessUnit)
         case let .frameLost(loss):
+            frameLossEventCount = Self.saturatedIncrement(frameLossEventCount)
+            lastFrameLossReason = loss.reason
             guard loss.requiresIDR else { return .ignored }
             let reason = VideoDecodeRecoveryReason.packetLoss(loss.reason)
             try await beginRecovery(reason)
@@ -274,7 +283,10 @@ actor VideoDecodePipeline {
             decoderFailureCount: decoderFailureCount,
             teardownCount: teardownCount,
             lifecyclePauseCount: lifecyclePauseCount,
-            lifecycleResumeCount: lifecycleResumeCount
+            lifecycleResumeCount: lifecycleResumeCount,
+            assembledAccessUnitCount: assembledAccessUnitCount,
+            frameLossEventCount: frameLossEventCount,
+            lastFrameLossReason: lastFrameLossReason
         )
     }
 

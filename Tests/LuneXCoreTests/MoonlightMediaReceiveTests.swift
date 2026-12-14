@@ -59,6 +59,10 @@ final class MoonlightMediaReceiveTests: XCTestCase {
             await channel.sentDatagrams().contains(Data("PING".utf8))
         }
         XCTAssertTrue(sentLegacyPing)
+        let counts = await provider.snapshot()
+        XCTAssertEqual(counts.dataPacketCount, 1)
+        XCTAssertEqual(counts.parityPacketCount, 1)
+        XCTAssertEqual(counts.discardedEventCount, 0)
         await provider.stopVideo(sessionID: sessionID)
         let videoCancelCount = await channel.cancelCount()
         XCTAssertEqual(videoCancelCount, 1)
@@ -105,6 +109,8 @@ final class MoonlightMediaReceiveTests: XCTestCase {
         let snapshot = await provider.snapshot()
         XCTAssertTrue(snapshot.isActive)
         XCTAssertEqual(snapshot.discardedEventCount, 1)
+        XCTAssertEqual(snapshot.dataPacketCount, 3)
+        XCTAssertEqual(snapshot.parityPacketCount, 0)
         await provider.stopVideo(sessionID: sessionID)
     }
 
@@ -157,6 +163,9 @@ final class MoonlightMediaReceiveTests: XCTestCase {
             await channel.sentDatagrams().count >= 2
         }
         XCTAssertTrue(sentCustomPing)
+        let counts = await provider.snapshot()
+        XCTAssertEqual(counts.dataPacketCount, 1)
+        XCTAssertEqual(counts.parityPacketCount, 1)
         let customPings = await channel.sentDatagrams()
         XCTAssertEqual(customPings[0], pingPayload + Data([0, 0, 0, 0]))
         XCTAssertEqual(customPings[1], pingPayload + Data([0, 0, 0, 1]))
@@ -526,7 +535,15 @@ final class MoonlightMediaReceiveTests: XCTestCase {
     }
 
     func testReplacementLateCompletionCannotClearCurrentSession() async throws {
-        let firstChannel = MediaReceiveStubChannel()
+        let firstChannel = MediaReceiveStubChannel(chunks: [
+            .success(NetworkReceiveChunk(
+                data: makeVideoDatagram(
+                    sequenceNumber: 1, frameIndex: 1, rtpTimestamp: 1,
+                    isParity: true, payload: Data([0xEE])
+                ),
+                isComplete: true
+            ))
+        ])
         let secondChannel = MediaReceiveStubChannel()
         let channels = MediaReceiveChannelQueue([
             firstChannel,
@@ -551,6 +568,8 @@ final class MoonlightMediaReceiveTests: XCTestCase {
             await firstChannel.isReceiveBlocked()
         }
         XCTAssertTrue(firstReceiveBlocked)
+        let previous = await provider.snapshot()
+        XCTAssertEqual(previous.parityPacketCount, 1)
 
         let secondStream = await provider.receiveVideo(
             sessionID: secondSessionID,
@@ -569,6 +588,7 @@ final class MoonlightMediaReceiveTests: XCTestCase {
 
         let current = await provider.snapshot()
         XCTAssertEqual(current.sessionID, secondSessionID)
+        XCTAssertEqual(current.parityPacketCount, 0)
         XCTAssertTrue(current.isActive)
         let firstCancelCount = await firstChannel.cancelCount()
         let secondCancelCountBeforeStop = await secondChannel.cancelCount()
