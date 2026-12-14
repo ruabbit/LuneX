@@ -220,6 +220,12 @@ Every production network URL SHALL preserve the parsed endpoint port even when t
 - **AND** a frame with missing data shards, block-envelope violations, metadata drift, or conflicting shard content SHALL fail closed and request recovery instead of emitting a partial access unit
 - **AND** the production assembler SHALL index unique data shards as they arrive, without rescanning completed blocks per packet, and tolerate an identical duplicate while waiting for a delayed final shard
 
+#### Scenario: Desktop remains connected while video is drained
+- **WHEN** the explicitly enabled live Desktop test has observed ten consecutive one-second samples of frame growth and running audio
+- **THEN** a test-owned invisible lifecycle SHALL drain incoming packets for two seconds with no new decoded submissions or publications after pause acknowledgement
+- **AND** restored visibility SHALL request an IDR and publish at least 30 new frames within ten seconds on the same session and media generation with audio still running
+- **AND** the result SHALL be classified as live media with a simulated lifecycle, leaving physical window notification and audible synchronization requirements open
+
 #### Scenario: End-to-end workflow passes
 - **WHEN** the exact candidate completes the full authorized Sunshine workflow with sustained media and actual host-received input
 - **THEN** the live session gate may pass only if reconnect, termination, repeated stop, and resource cleanup receipts also pass

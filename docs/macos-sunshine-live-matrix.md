@@ -165,7 +165,15 @@ That automated session observes production launch-or-resume negotiation,
 streaming state,
 decoded-frame growth, a running audio runtime, a no-button relative-pointer
 `+1/-1` round trip, input release, zero remote cancels, repeated local stop, and
-observable model teardown. It does not prove that audio was physically audible
+observable model teardown. After the initial 30-frame check, ten successive
+one-second samples must each show frame growth with audio running. The test
+applies an invisible, unfocused lifecycle, allows three seconds for decoder
+pause, and checks for two seconds of continued packet arrival without new
+submissions or published frames. On visible focus restoration, at least 30
+new frames must publish within ten seconds on the original session and media
+generation with a fresh IDR request. The normal local teardown also runs on
+failed checks. This simulated lifecycle does not verify AppKit notifications.
+It does not prove that audio was physically audible
 and synchronized, that the host visibly received the pointer movement, or that
 real reconnect and host-side termination worked. Those rows remain manual live
 acceptance requirements even if the automated session passes.

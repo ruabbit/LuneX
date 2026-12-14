@@ -1692,6 +1692,20 @@ final class AppModelWorkflowTests: XCTestCase {
         }
         XCTAssertTrue(sustainedVideo)
         XCTAssertEqual(model.audioRuntimeState?.runtime.stage, .running)
+        if sustainedVideo {
+            do {
+                try await verifyLiveVideoContinuity(
+                    model: model,
+                    lifecycle: lifecycle,
+                    recorder: liveRuntime.videoProcessingRecorder
+                )
+            } catch {
+                _ = await model.stopStream(in: model.primaryWorkspaceReference)
+                launchTask.cancel()
+                await launchTask.value
+                throw error
+            }
+        }
 
         let stopped = await model.stopStream(
             in: model.primaryWorkspaceReference
@@ -11466,6 +11480,82 @@ final class AppModelWorkflowTests: XCTestCase {
             mediaRecorder,
             mediaActivityRecorder,
             videoProcessingRecorder
+        )
+    }
+
+    private func verifyLiveVideoContinuity(
+        model: AppModel,
+        lifecycle: PlatformLifecycleState,
+        recorder: LiveVideoProcessingRecorder
+    ) async throws {
+        let source = model.videoPresentationSource
+        let initial = source.snapshot()
+        var previous = initial.publishedFrameCount
+        var minimumGrowth: UInt64 = .max
+        for _ in 0..<10 {
+            try await Task.sleep(for: .seconds(1))
+            let current = source.snapshot()
+            guard current.publishedFrameCount > previous,
+                  current.sessionID == initial.sessionID,
+                  current.mediaGeneration == initial.mediaGeneration,
+                  model.session.isStreaming,
+                  model.audioRuntimeState?.runtime.stage == .running else {
+                return XCTFail("Live media stopped advancing. \(recorder.receipt().summary)")
+            }
+            minimumGrowth = min(minimumGrowth, current.publishedFrameCount - previous)
+            previous = current.publishedFrameCount
+        }
+
+        let beforePause = recorder.receipt()
+        lifecycle.isVisible = false
+        lifecycle.isFocused = false
+        lifecycle.updateRenderPolicy()
+        model.applyPlatformLifecycle(lifecycle)
+        let paused = await waitForLiveSunshineCondition(timeout: .seconds(3)) {
+            recorder.receipt().decodePipeline?.isLifecyclePaused == true
+                && source.currentFrame() == nil
+        }
+        guard paused else {
+            return XCTFail("Live decoder did not pause. \(recorder.receipt().summary)")
+        }
+        let pauseStart = recorder.receipt()
+        let pausedFrames = source.snapshot().publishedFrameCount
+        try await Task.sleep(for: .seconds(2))
+        let pauseEnd = recorder.receipt()
+        XCTAssertGreaterThan(pauseEnd.packetsReceived, pauseStart.packetsReceived)
+        XCTAssertEqual(pauseEnd.submittedFrames, pauseStart.submittedFrames)
+        XCTAssertEqual(source.snapshot().publishedFrameCount, pausedFrames)
+        XCTAssertNil(source.currentFrame())
+        XCTAssertTrue(model.session.isStreaming)
+        XCTAssertEqual(model.audioRuntimeState?.runtime.stage, .running)
+
+        lifecycle.isVisible = true
+        lifecycle.isFocused = true
+        lifecycle.updateRenderPolicy()
+        model.applyPlatformLifecycle(lifecycle)
+        let resumed = await waitForLiveSunshineCondition(timeout: .seconds(10)) {
+            let count = source.snapshot().publishedFrameCount
+            return count >= pausedFrames && count - pausedFrames >= 30
+        }
+        let final = source.snapshot()
+        let receipt = recorder.receipt()
+        XCTAssertTrue(resumed, "No sustained video after resume. \(receipt.summary)")
+        XCTAssertEqual(final.sessionID, initial.sessionID)
+        XCTAssertEqual(final.mediaGeneration, initial.mediaGeneration)
+        XCTAssertTrue(model.session.isStreaming)
+        XCTAssertEqual(model.audioRuntimeState?.runtime.stage, .running)
+        XCTAssertEqual(receipt.decodePipeline?.isLifecyclePaused, false)
+        XCTAssertEqual(receipt.decodePipeline?.isAwaitingIDR, false)
+        XCTAssertGreaterThan(
+            receipt.decodePipeline?.idrRequestCount ?? 0,
+            beforePause.decodePipeline?.idrRequestCount ?? 0
+        )
+        let resumeGrowth = final.publishedFrameCount - min(pausedFrames, final.publishedFrameCount)
+        print(
+            "Live Desktop tenSampleGrowth=\(previous - initial.publishedFrameCount), "
+            + "minimumGrowth=\(minimumGrowth), "
+            + "drainedPackets=\(pauseEnd.packetsReceived - pauseStart.packetsReceived), "
+            + "resumeGrowth=\(resumeGrowth), \(receipt.summary)"
         )
     }
 
