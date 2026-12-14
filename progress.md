@@ -2,6 +2,8 @@
 
 ## 2026-12-15 macOS first video
 
+- `20a2eed` pushed and verified on `tanmy-white` Desktop via the opt-in file-backed macOS XCTest. 47 decoded, 46 published, 0 frame loss events, audio running, local teardown and repeated stop passed. See `docs/macos-sunshine-live-matrix.md`. No residual app, xctest or xcodebuild process.
+
 - IDR recovery now separates an in-flight control send from a delivered request awaiting a UDP frame. `/tmp/LuneX-IDR-20261215-R1.xcresult` passed 191 tests with one opt-in skip, zero failures and zero runtime warnings. macOS Debug built with warnings as errors. OpenSpec strict passed 12/12. Computer Use denied LuneX access, so the AppKit window remains unverified.
 
 - Resumed at `37a2ab6` with Xcode 27.2 (27B52). Added connection stage and generation-scoped packet, assembly, loss and recovery diagnostics. First sandbox run blocked Metal compilation and Swift macros. Outside the sandbox, `/tmp/LuneX-FirstVideo-20261215-R2.xcresult` passed 192/193 with one opt-in skip and zero runtime warnings. Keychain and live XCTest opt-ins stayed disabled. Standard unsigned Debug macOS build succeeded, OpenSpec strict 12/12. Live first video remains open.

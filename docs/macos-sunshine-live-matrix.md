@@ -1,5 +1,25 @@
 # macOS Sunshine Live Acceptance Matrix
 
+## 2026-12-15 Desktop recovery check
+
+On `20a2eed7f58861d736ed167e3b9f496012b7a7d9`, the macOS 27.0 arm64
+Debug XCTest on Mac Studio with Xcode 27.2 passed the single `tanmy-white`
+Desktop gate in 3.420 s. Executable SHA-256
+`2f00e63cb69a5139b3a6b06f81f81a345832c2373093a455b6a7ac47dfc5ebf7`
+passed strict code signature verification. The isolated coverage profile
+`/private/tmp/LuneX-live-20a2eed.profdata` recorded one resume, zero launches
+or remote cancels, 483 packets entering assembly, 47 complete access units,
+47 submissions, 47 decode callbacks counted, 46 frames published, one IDR
+request, no frame loss events and no counted decoder failures. The audio
+runtime reached running. Relative +1/-1, input release, local stop, repeated
+stop and observable teardown assertions passed. Local state file sizes,
+modes and modification times were unchanged. The test emitted a contactsd
+XPC warning and completed without an XCTest failure.
+
+This run used the test-owned active lifecycle. There was no loss to exercise
+the retry interval. It does not establish physical presentation, audio sync,
+the October PC-20260610OBZH failure cause, or real window behavior.
+
 ## Evidence Boundary
 
 This document is the execution and evidence authority for M1 Tasks 2.2 and
