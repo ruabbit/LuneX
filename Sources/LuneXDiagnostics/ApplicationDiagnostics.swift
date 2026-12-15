@@ -857,7 +857,20 @@ enum ApplicationDiagnosticFactory {
                     summary: "The requested stream settings are not valid.",
                     action: .reviewStreamSettings
                 )
-            case .missingHostAddress, .launchRejected, .resumeRejected,
+            case .launchRejected:
+                let summary: String
+                switch failure.launchOrigin {
+                case .invalidRequest: summary = "Could not construct the launch request."
+                case .requestFailed: summary = "The launch request did not complete."
+                case .invalidResponse: summary = "The host returned an unreadable launch response."
+                case .hostStatus:
+                    let suffix = failure.hostStatus.flatMap { (100...599).contains($0) ? " (status \($0))" : nil } ?? ""
+                    summary = "The host rejected the launch request\(suffix)."
+                case nil: summary = "The stream could not start."
+                }
+                return ApplicationDiagnostic(category: .transport, severity: .error,
+                    code: failure.code.rawValue, summary: summary, action: .retryStream)
+            case .missingHostAddress, .resumeRejected,
                  .cancelRejected, .reconnectExhausted, .transportUnavailable:
                 return transportFailure(code: failure.code.rawValue)
             case .invalidInputKey, .reconnectKeyGenerationFailed:

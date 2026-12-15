@@ -73,9 +73,14 @@ enum StreamNegotiationFailureCode: String, Codable, Equatable, Sendable {
 }
 
 struct StreamNegotiationFailure: Error, Codable, Equatable, Sendable, CustomStringConvertible {
+    enum LaunchOrigin: String, Codable, Sendable {
+        case invalidRequest, requestFailed, invalidResponse, hostStatus
+    }
     var code: StreamNegotiationFailureCode
     var subsystem: String
     var message: String
+    var launchOrigin: LaunchOrigin? = nil
+    var hostStatus: Int? = nil
 
     var description: String {
         "\(subsystem): \(code.rawValue): \(message)"
@@ -170,7 +175,7 @@ struct HTTPStreamLaunchClient: StreamLaunchClient {
             throw StreamNegotiationFailure(
                 code: operation == .launch ? .launchRejected : .resumeRejected,
                 subsystem: operation.rawValue,
-                message: "Failed to construct session request URL."
+                message: "Failed to construct session request URL.", launchOrigin: .invalidRequest
             )
         }
 
@@ -187,7 +192,7 @@ struct HTTPStreamLaunchClient: StreamLaunchClient {
             path: "/cancel",
             queryItems: [URLQueryItem(name: "uniqueid", value: clientUniqueID)]
         ) else {
-            throw StreamNegotiationFailure(code: .launchRejected, subsystem: "stop", message: "Failed to construct cancel URL.")
+            throw StreamNegotiationFailure(code: .cancelRejected, subsystem: "stop", message: "Failed to construct cancel URL.")
         }
 
         var urlRequest = URLRequest(url: url)
@@ -215,7 +220,7 @@ enum StreamLaunchResponseParser {
             throw StreamNegotiationFailure(
                 code: operation == .launch ? .launchRejected : .resumeRejected,
                 subsystem: operation.rawValue,
-                message: "Invalid session response."
+                message: "Invalid session response.", launchOrigin: .invalidResponse
             )
         }
 
@@ -223,7 +228,8 @@ enum StreamLaunchResponseParser {
             throw StreamNegotiationFailure(
                 code: operation == .launch ? .launchRejected : .resumeRejected,
                 subsystem: operation.rawValue,
-                message: delegate.statusMessage ?? "Session request was rejected."
+                message: "Session request was rejected.", launchOrigin: .hostStatus,
+                hostStatus: (100...599).contains(statusCode) ? statusCode : nil
             )
         }
 
@@ -429,7 +435,7 @@ actor StreamSessionCoordinator {
             let failure = StreamNegotiationFailure(
                 code: .launchRejected,
                 subsystem: "launch",
-                message: String(describing: error)
+                message: "Session request failed.", launchOrigin: .requestFailed
             )
             transitionToFailure(failure, now: Date())
             throw failure

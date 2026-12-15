@@ -2,6 +2,19 @@ import Foundation
 import XCTest
 
 final class StreamNegotiationTests: XCTestCase {
+    func testLaunchDiagnosticsDistinguishHostStatusFromInvalidResponsesWithoutEchoingHostText() {
+        let rejected = Data("<root status_code=\"503\" status_message=\"private server text\"/>".utf8)
+        XCTAssertThrowsError(try StreamLaunchResponseParser.parse(rejected)) { error in
+            let diagnostic = ApplicationDiagnosticFactory.streamFailure(error)
+            XCTAssertEqual(diagnostic.summary, "The host rejected the launch request (status 503).")
+            XCTAssertFalse(String(describing: error).contains("private server text"))
+        }
+        XCTAssertThrowsError(try StreamLaunchResponseParser.parse(Data("not XML".utf8))) { error in
+            XCTAssertEqual(ApplicationDiagnosticFactory.streamFailure(error).summary,
+                           "The host returned an unreadable launch response.")
+        }
+    }
+
     func testNegotiatorBuildsLaunchParameters() throws {
         let request = try makeRequest(
             app: RemoteApp(id: "109", name: "Steam", supportsHDR: true, installPath: nil),
