@@ -2462,6 +2462,8 @@ final class StreamMetalPresenter: NSObject, MTKViewDelegate {
     private var runtime: (any StreamMetalPresenterRuntiming)?
     private var surfaceAdapter: (any HDRSurfaceApplying)?
     private weak var surfaceView: MTKView?
+    // A paused CAMetalDisplayLink still owns drawable acquisition until invalidation.
+    @MainActor fileprivate weak var displayLinkView: MTKView?
     private var activeResolvedConfiguration: HDRResolvedRenderConfiguration?
     private var appliedSurfaceContract: HDRSurfaceContract?
     private var lastRequestedResolution: HDRRenderConfigurationResolution?
@@ -2589,7 +2591,8 @@ final class StreamMetalPresenter: NSObject, MTKViewDelegate {
         if update.1, let view = surfaceView {
             _ = transition(update.3, on: view)
         }
-        if StreamMetalViewScheduleResolver.resolve(renderState.policy).requestsImmediateDraw {
+        if displayLinkView == nil,
+           StreamMetalViewScheduleResolver.resolve(renderState.policy).requestsImmediateDraw {
             surfaceView?.draw()
         }
     }
@@ -2722,10 +2725,11 @@ final class StreamMetalPresenter: NSObject, MTKViewDelegate {
             let schedule = withLock {
                 StreamMetalViewScheduleResolver.resolve(renderPolicy)
             }
-            view.isPaused = schedule.isPaused
+            view.isPaused = displayLinkView === view || schedule.isPaused
             view.preferredFramesPerSecond = schedule.preferredFramesPerSecond
             publishDiagnostic(.resolved(configuration))
-            view.draw()
+            // The next link update consumes requiresClearBeforePresentation.
+            if displayLinkView !== view { view.draw() }
             return .applied(
                 previous: previousIdentity,
                 current: configuration.identity
@@ -2738,6 +2742,7 @@ final class StreamMetalPresenter: NSObject, MTKViewDelegate {
     }
 
     func draw(in view: MTKView) {
+        guard displayLinkView !== view else { return }
         render(in: view) { drawableProvider(view) }
     }
 
@@ -2948,7 +2953,7 @@ final class StreamMetalPresenter: NSObject, MTKViewDelegate {
         on view: MTKView,
         runtime: (any StreamMetalPresenterRuntiming)?
     ) {
-        guard let runtime, let drawable = drawableProvider(view) else { return }
+        guard displayLinkView !== view, let runtime, let drawable = drawableProvider(view) else { return }
         try? runtime.clear(drawable: drawable, color: view.clearColor)
     }
 
@@ -3842,14 +3847,16 @@ final class MacMetalDisplayLinkOwner:
         to view: MTKView,
         presenter: StreamMetalPresenter
     ) -> Bool {
-        if self.view === view, runtime != nil { return true }
-        if self.view !== view { detach() }
+        if self.view === view, self.presenter === presenter, runtime != nil { return true }
+        if self.view !== view || self.presenter !== presenter { detach() }
         self.view = view
         self.presenter = presenter
         guard let layer = view.layer as? CAMetalLayer,
               let runtime = runtimeFactory(layer) else {
             return false
         }
+        view.isPaused = true
+        presenter.displayLinkView = view
         runtime.delegate = self
         runtime.preferredFrameLatency = Self.preferredFrameLatency
         runtime.isPaused = true
@@ -3883,6 +3890,7 @@ final class MacMetalDisplayLinkOwner:
         runtime?.delegate = nil
         runtime?.invalidate()
         runtime = nil
+        if presenter?.displayLinkView === view { presenter?.displayLinkView = nil }
         presenter = nil
         view = nil
         appliedFramesPerSecond = 60
@@ -4018,6 +4026,13 @@ final class MacStreamSurfaceCoordinator {
         }
         _ = displayLinkOwner.attach(to: view, presenter: presenter)
         displayLinkOwner.apply(schedule, to: view)
+        if schedule.requestsImmediateDraw, presenter.displayLinkView === view {
+            return StreamMetalViewSchedule(
+                isPaused: schedule.isPaused,
+                preferredFramesPerSecond: schedule.preferredFramesPerSecond,
+                requestsImmediateDraw: false
+            )
+        }
         return schedule
     }
 }

@@ -4031,6 +4031,42 @@ final class StreamMetalPresenterTests: XCTestCase {
         }
     }
 
+    #if os(macOS)
+    @MainActor
+    func testMetalDisplayLinkExclusivelyOwnsDrawablesAcrossHDRTransitionAndPause() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let view = MTKView(frame: NSRect(x: 0, y: 0, width: 320, height: 240), device: device)
+        view.wantsLayer = true
+        let state = StreamRenderState()
+        state.policy = .active
+        var manualRequests = 0
+        let presenter = StreamMetalPresenter(
+            presentationSource: StreamVideoPresentationSource(), renderState: state,
+            runtimeFactory: { _, _ in RecordingStreamMetalPresenterRuntime() },
+            surfaceAdapterFactory: { _ in RecordingPresenterSurfaceAdapter() },
+            drawableProvider: { _ in manualRequests += 1; return nil }
+        )
+        presenter.configure(view)
+        let owner = MacMetalDisplayLinkOwner()
+        XCTAssertTrue(owner.attach(to: view, presenter: presenter))
+        defer { owner.detach() }
+        owner.apply(StreamMetalViewScheduleResolver.resolve(.active), to: view)
+        let frame = try makeFrame(generation: 31, frameID: 12, metadata: .hdr10VideoRange())
+        let resolved = try makeResolvedConfiguration(for: frame, displayRevision: 42,
+            currentHeadroom: 3, appliedSurfaceContract: try makeSDRSurface())
+        _ = presenter.transition(.resolved(resolved), on: view)
+        XCTAssertTrue(view.isPaused)
+        XCTAssertTrue(presenter.snapshot().requiresClearBeforePresentation)
+        presenter.draw(in: view)
+        owner.apply(StreamMetalViewScheduleResolver.resolve(.idle), to: view)
+        presenter.draw(in: view)
+        XCTAssertEqual(manualRequests, 0)
+        owner.detach(from: view)
+        presenter.draw(in: view)
+        XCTAssertEqual(manualRequests, 1)
+    }
+    #endif
+
     @MainActor
     func testResolvedTransitionInvalidatesOldRuntimeAndPublishesNewOwnership() throws {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())

@@ -1,5 +1,10 @@
 # LuneX Moonlight macOS-First 客户端计划
 
+## 2026-12-16 P0 Desktop 连接闪退
+
+- [x] 原版单击复现，核对两份崩溃报告与前置 Metal 异常。
+- [x] 修复 drawable 所有权冲突并回归测试；真实 Desktop 两轮连接、持续出帧、HDR 切换、断开、重连。控制操作延迟另查。
+
 ## 2026-12-15 M4 macOS UI 重做
 
 - [x] Library：真实封面、直接播放、同名主机与确认目标、启动条件。连接结果单独验收。

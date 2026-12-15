@@ -1,5 +1,9 @@
 # LuneX 调查记录
 
+### 2026-12-16 Desktop crash
+
+User PID 3350 and reproduced PID 53632, Debug UUID 2C7EF56B-05DE-364D-844A-F9042303367E. Both showed `CAMetalLayerInvalidOperation` in `transition -> clearCurrentDrawable -> MTKView.currentDrawable -> CAMetalLayer.nextDrawable` before Observation failed in the lifecycle task. The earlier exception, not the particular observed getter, is the repair target.
+
 ### 2026-12-15 macOS Library
 
 `tanmy-white` advertised `currentgame=602827873` (War Thunder), distinct from Desktop `881448767`. The actual Desktop launch returned a 400 response explicitly identifying an already running app. Neither a busy advertisement nor status 400 alone is an admission rule. The UI classifies the reply only after the host responds. No media acceptance inferred.

@@ -1,5 +1,10 @@
 # LuneX 进度日志
 
+## 2026-12-16 Desktop connection crash
+
+- Reproduced on 3317061 via the Desktop play button. The fixed macOS Debug build (UUID A94E4220-7A38-375C-9089-6F69097D1CD6) passed `/tmp/LuneX-MetalCrash-1216-R1.xcresult`: 1407 passed, two opt-in skips, no failures. OpenSpec strict 12/12.
+- Computer Use, one process 75341, tanmy-white Desktop, 2560 × 1440 at 144 fps target, 100 Mbps target. First session: presented 1557 to 1634 while Diagnostics was focused. Switched EDR to SDR and back, then disconnected locally. Second session: decoded 3031 to 7816 with three access-unit drops, zero decode failures; cumulative presented 9636 to 10340. Esc revealed controls and local disconnect returned to Library. No new crash reports or matching Metal exception/reentrant layout logs. Computer Use timed out once and responded slowly at teardown; no input latency acceptance inferred.
+
 ## 2026-12-15 M4 macOS UI
 
 - Launch feedback: diagnostic build `2a1a7ec` passed 21 focused tests. Final Debug build and `/tmp/LuneX-M4-UI5.xcresult` passed 1406/1408 with two opt-in skips, zero failures. OpenSpec 12/12. Computer Use verified the single Desktop play button reaches an explicit host rejection for an already running application. Dismissed the notice and left one client in Library. No remote cancellation or alternative app launch.
