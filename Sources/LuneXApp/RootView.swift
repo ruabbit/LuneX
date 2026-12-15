@@ -2638,6 +2638,12 @@ private struct DiagnosticsCurrentSection: View {
                         value: "\(receive.dataPacketCount) data, \(receive.parityPacketCount) parity, \(receive.discardedEventCount) queue drops"
                     )
                 }
+                if let audio = appModel.audioRuntimeState?.runtime {
+                    LabeledContent(
+                        "Audio playback",
+                        value: "\(audio.latePacketCount) late packets, \(audio.catchUpCount) catch-ups, \(audio.concealedFrameCount) concealed frames"
+                    )
+                }
                 if let decode = realtimeSnapshot.videoDecode {
                     LabeledContent(
                         "Video assembly",

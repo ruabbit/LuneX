@@ -7527,6 +7527,7 @@ final class AppModelWorkflowTests: XCTestCase {
             mediaGeneration: 1,
             sequence: 2,
             graphGeneration: 2,
+            cause: .realtimeCatchUp,
             preferences: persistedPreferences,
             spatialRuntime: recovered.runtime.spatialRuntime
         )
@@ -7561,7 +7562,7 @@ final class AppModelWorkflowTests: XCTestCase {
             model.diagnostics.events
                 .filter { $0.code == "spatial_audio_active_fixed" }
                 .count,
-            2
+            1
         )
 
         let updatedPreferences = SessionSpatialAudioPreferences(
@@ -7610,7 +7611,6 @@ final class AppModelWorkflowTests: XCTestCase {
                 .map(\.code),
             [
                 "spatial_audio_missing_entitlement",
-                "spatial_audio_active_fixed",
                 "spatial_audio_active_fixed"
             ]
         )
@@ -7631,7 +7631,6 @@ final class AppModelWorkflowTests: XCTestCase {
                 .map(\.code),
             [
                 "spatial_audio_missing_entitlement",
-                "spatial_audio_active_fixed",
                 "spatial_audio_active_fixed",
                 "spatial_audio_inactive"
             ]
@@ -11182,6 +11181,7 @@ final class AppModelWorkflowTests: XCTestCase {
         mediaGeneration: UInt64,
         sequence: UInt64,
         graphGeneration: UInt64,
+        cause: SessionAudioRuntimeEventCause = .initial,
         preferences: SessionSpatialAudioPreferences = .nativeDefault,
         spatialRuntime: SpatialAudioRuntimeSnapshot? = nil
     ) -> SessionMediaAudioRuntimeState {
@@ -11192,7 +11192,7 @@ final class AppModelWorkflowTests: XCTestCase {
                 sessionID: sessionID,
                 sequence: sequence,
                 graphGeneration: graphGeneration,
-                cause: .initial,
+                cause: cause,
                 stage: .running,
                 spatialRuntime: spatialRuntime,
                 routeCapability: SpatialAudioRouteCapabilitySnapshot(

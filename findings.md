@@ -1,5 +1,9 @@
 # LuneX 调查记录
 
+### 2026-12-16 Audio catch-up
+
+After clock-only rebase, `/tmp/LuneX-AudioCatchup-1216-Open.sample` still shows capacity-timeout recovery at `AudioRuntimeRecovery.swift:198`, not catch-up rebuilding. Sony Audio reported 512 frames at 44100 Hz. Disabling spatial audio alone did not stop lateness: 355 more late packets over 11394 received while nonspatial. This is a scheduling observation, not a measurement of audible delay.
+
 ### 2026-12-16 Diagnostics and audio sampling
 
 PID 75341 sampled the full export redactor in the diagnostics toolbar without sharing. PID 83718 had no export frames in either two-second sample. Event rows still updated after closing Diagnostics. In `/tmp/LuneX-Diagnostics-1216-Closed.sample` 110 samples reached `AudioRuntimeRecovery.swift:284` during realtime catch-up, including `AVAudioEngine.prepare`. Queue drops count discarded local events, not network loss.

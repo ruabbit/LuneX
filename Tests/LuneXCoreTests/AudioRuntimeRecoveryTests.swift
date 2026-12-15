@@ -170,6 +170,32 @@ final class AudioRuntimeRecoveryTests: XCTestCase {
         )
     }
 
+    func testRepeatedCatchUpReanchorsClockWithoutRestartingOrLosingPlayerCapacity() async throws {
+        let harness = try makeHarness()
+        _ = try await harness.runtime.start(at: 0)
+        _ = try await harness.runtime.schedule(
+            pcm(sequence: 1, timestamp: 9_600), presentationTimeNanoseconds: 1
+        )
+        let calls = harness.client.snapshotCalls()
+        for time in UInt64(2)...10 {
+            let caughtUp = try await harness.runtime.handle(.realtimeCatchUp, at: time)
+            XCTAssertEqual(caughtUp.lastAction, .clockReanchored)
+            XCTAssertEqual(caughtUp.clock.master, .unavailable)
+            XCTAssertEqual(caughtUp.pipeline.stage, .running)
+        }
+        XCTAssertEqual(harness.client.snapshotCalls(), calls)
+        let pending = await harness.pipeline.scheduledBufferCount()
+        XCTAssertEqual(pending, 1)
+        _ = try await harness.runtime.schedule(
+            pcm(sequence: 2, timestamp: 0), presentationTimeNanoseconds: 11
+        )
+        let resumed = try await harness.runtime.snapshot(at: 12)
+        XCTAssertEqual(resumed.clock.master, .audio)
+        XCTAssertEqual(resumed.clock.audioScheduledFrameCount, 240)
+        XCTAssertEqual(harness.client.snapshotGraphIntents(), [harness.graphIntent])
+        _ = try await harness.runtime.stop(at: 13)
+    }
+
     func testUnderrunRebuildsGraphAndResetsClock() async throws {
         let harness = try makeHarness()
         _ = try await harness.runtime.start(at: 0)

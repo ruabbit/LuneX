@@ -515,17 +515,17 @@ final class NativeSessionAudioProcessorTests: XCTestCase {
 
         let decodedAfterCatchUp = await decoder.decodedSequences()
         XCTAssertEqual(decodedAfterCatchUp, [3, 4])
-        XCTAssertEqual(engine.graphIntents().count, 2)
+        XCTAssertEqual(engine.graphIntents().count, 1)
         let stream = await processor.audioRuntimeEvents()
         var iterator = stream.makeAsyncIterator()
         let firstEvent = await iterator.next()
         let secondEvent = await iterator.next()
         let events = [firstEvent, secondEvent].compactMap { $0 }
         XCTAssertEqual(events.map(\.cause), [.initial, .realtimeCatchUp])
-        XCTAssertEqual(
-            events.last?.lastAction,
-            .graphRebuilt(.realtimeCatchUp)
-        )
+        XCTAssertEqual(events.map(\.graphGeneration), [1, 1])
+        XCTAssertEqual(events.map(\.latePacketCount), [0, 2])
+        XCTAssertEqual(events.map(\.catchUpCount), [0, 1])
+        XCTAssertEqual(events.last?.lastAction, .clockReanchored)
 
         await processor.stop()
     }

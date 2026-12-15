@@ -4636,19 +4636,18 @@ final class AppModel: ApplicationInputSink {
                 return
             }
         }
+        let previousDiagnostic = audioRuntimeState.map { SpatialAudioDiagnosticState(runtime: $0.runtime) }
         audioRuntimeState = state
         mobileAudioSessionActive = isMobileRuntimeRevisionExhausted
             ? nil
             : state.runtime.mobileAudioSessionActive
         let diagnosticState = SpatialAudioDiagnosticState(runtime: state.runtime)
-        if diagnosticState.clearsCurrentAudioAction {
-            diagnostics.clearActionableEvents(in: [.audio])
+        if state.runtime.cause != .realtimeCatchUp || diagnosticState != previousDiagnostic {
+            if diagnosticState.clearsCurrentAudioAction {
+                diagnostics.clearActionableEvents(in: [.audio])
+            }
+            diagnostics.record(ApplicationDiagnosticFactory.spatialAudioState(diagnosticState))
         }
-        diagnostics.record(
-            ApplicationDiagnosticFactory.spatialAudioState(
-                diagnosticState
-            )
-        )
 #if os(iOS)
         queueMobileRuntimeApplication()
 #endif

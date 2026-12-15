@@ -40,6 +40,8 @@ struct SessionAudioRuntimeEvent: Equatable, Sendable {
     let entitlement: SpatialAudioEntitlementState
     let preferences: SessionSpatialAudioPreferences
     let concealedFrameCount: UInt64
+    let latePacketCount: UInt64
+    let catchUpCount: UInt64
     let lastAction: AudioRuntimeRecoveryAction
     let mobileAudioSessionActive: Bool?
 
@@ -54,6 +56,8 @@ struct SessionAudioRuntimeEvent: Equatable, Sendable {
         entitlement: SpatialAudioEntitlementState,
         preferences: SessionSpatialAudioPreferences,
         concealedFrameCount: UInt64,
+        latePacketCount: UInt64 = 0,
+        catchUpCount: UInt64 = 0,
         lastAction: AudioRuntimeRecoveryAction,
         mobileAudioSessionActive: Bool? = nil
     ) {
@@ -67,6 +71,8 @@ struct SessionAudioRuntimeEvent: Equatable, Sendable {
         self.entitlement = entitlement
         self.preferences = preferences
         self.concealedFrameCount = concealedFrameCount
+        self.latePacketCount = latePacketCount
+        self.catchUpCount = catchUpCount
         self.lastAction = lastAction
         self.mobileAudioSessionActive = mobileAudioSessionActive
     }
@@ -297,6 +303,8 @@ actor NativeSessionAudioProcessor: SessionAudioProcessing {
     private var isMobileAudioPolicyPaused = false
     private var isSystemAudioInterrupted = false
     private var requiresRealtimeRebase = false
+    private var latePacketCount: UInt64 = 0
+    private var catchUpCount: UInt64 = 0
     private var graphGeneration: UInt64 = 1
     private var nextEventSequence: UInt64 = 1
     private var isStopping = false
@@ -563,6 +571,7 @@ actor NativeSessionAudioProcessor: SessionAudioProcessing {
             )
             if currentTimeNanoseconds - packet.receiveTimeNanoseconds
                 > Self.maximumQueuedPacketAgeNanoseconds {
+                if latePacketCount < .max { latePacketCount += 1 }
                 requiresRealtimeRebase = true
                 return false
             }
@@ -578,9 +587,10 @@ actor NativeSessionAudioProcessor: SessionAudioProcessing {
                 )
                 latestRuntime = snapshot
                 latestRuntimeEventTimeNanoseconds = rebaseTime
-                try publish(snapshot, cause: .realtimeCatchUp)
                 try resetJitterBufferForContinuityTransition()
                 requiresRealtimeRebase = false
+                if catchUpCount < .max { catchUpCount += 1 }
+                try publish(snapshot, cause: .realtimeCatchUp)
             }
             var events = try jitterBuffer.ingest(packet)
             events += try jitterBuffer.advanceTime(to: latestReceiveTimeNanoseconds)
@@ -862,6 +872,8 @@ actor NativeSessionAudioProcessor: SessionAudioProcessing {
             entitlement: currentEntitlement,
             preferences: currentPreferences,
             concealedFrameCount: snapshot.concealedFrameCount,
+            latePacketCount: latePacketCount,
+            catchUpCount: catchUpCount,
             lastAction: snapshot.lastAction,
             mobileAudioSessionActive:
                 snapshot.pipeline.mobileAudioSessionActive
@@ -890,6 +902,8 @@ actor NativeSessionAudioProcessor: SessionAudioProcessing {
                 entitlement: currentEntitlement,
                 preferences: currentPreferences,
                 concealedFrameCount: snapshot.concealedFrameCount,
+                latePacketCount: latePacketCount,
+                catchUpCount: catchUpCount,
                 lastAction: snapshot.lastAction,
                 mobileAudioSessionActive:
                     snapshot.pipeline.mobileAudioSessionActive
@@ -907,7 +921,7 @@ actor NativeSessionAudioProcessor: SessionAudioProcessing {
             true
         case .none, .routeChangeDeferred, .spatialPolicyDeferred,
              .spatialPolicyUnchanged, .interruptionPaused,
-             .interruptionResumeDeferred, .silenceScheduled, .stopped:
+             .interruptionResumeDeferred, .clockReanchored, .silenceScheduled, .stopped:
             false
         }
     }

@@ -14,7 +14,6 @@ enum AudioGraphRebuildReason: String, Equatable, Sendable {
     case underrun
     case packetLossExceeded
     case concealmentFailed
-    case realtimeCatchUp
 }
 
 enum AudioRuntimeRecoveryAction: Equatable, Sendable {
@@ -25,6 +24,7 @@ enum AudioRuntimeRecoveryAction: Equatable, Sendable {
     case interruptionPaused
     case interruptionResumeDeferred
     case interruptionResumed
+    case clockReanchored
     case silenceScheduled(packetCount: Int, frameCount: Int)
     case graphRebuilt(AudioGraphRebuildReason)
     case stopped
@@ -281,10 +281,12 @@ actor SessionAudioRuntime {
 
         case .realtimeCatchUp:
             guard stage == .running else { throw AudioRuntimeRecoveryError.invalidState }
-            return try await rebuildGraph(
-                reason: .realtimeCatchUp,
-                at: timeNanoseconds
-            )
+            // Rebuilding a healthy output can take longer than the packet-age
+            // budget, making the next batch stale before it reaches the player.
+            await clock.reset()
+            latestEventTimeNanoseconds = timeNanoseconds
+            lastAction = .clockReanchored
+            return try await makeSnapshot(at: timeNanoseconds)
 
         case let .packetLoss(
             firstSequenceNumber,

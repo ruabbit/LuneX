@@ -1,5 +1,9 @@
 # LuneX 进度日志
 
+## 2026-12-16 Audio clock rebase
+
+- `/tmp/LuneX-AudioCatchup-1216-R1.xcresult` 1409 passed, 2 opt-in skips, 0 failures. macOS Debug PID 9795 streamed Desktop, 11227 decoded and 3847 presented, 0 decoder failures. Queue drops reached 116/35212, late packets 1152, catch-ups 1104. Output was restored to fixed spatial after testing direct mixing; local disconnect returned to Library.
+
 ## 2026-12-16 Lazy diagnostics export
 
 - `/tmp/LuneX-Diagnostics-1216-R1.xcresult` 1408 passed, 2 opt-in skips, 0 failed. macOS Debug and generic iOS, tvOS, visionOS built. OpenSpec strict 12/12.
