@@ -309,6 +309,8 @@ enum ProductIssueCode: String, CaseIterable, Hashable, Sendable {
     case streamRequiresPairing = "stream_requires_pairing"
     case streamUnavailable = "stream_unavailable"
     case streamStartFailed = "stream_start_failed"
+    case hostAppRunning = "host_app_running"
+    case launchParameterMissing = "launch_parameter_missing"
     case streamInterrupted = "stream_interrupted"
     case streamTerminated = "stream_terminated"
     case reconnectExhausted = "reconnect_exhausted"
@@ -334,7 +336,8 @@ enum ProductIssueCode: String, CaseIterable, Hashable, Sendable {
         case .catalogRequiresPairing, .catalogRefreshFailed:
             .catalog
         case .launchSelectionRequired, .streamRequiresPairing,
-             .streamUnavailable, .streamStartFailed, .streamInterrupted, .streamTerminated,
+             .streamUnavailable, .streamStartFailed, .hostAppRunning, .launchParameterMissing,
+             .streamInterrupted, .streamTerminated,
              .reconnectExhausted, .streamStopFailed, .streamSettingsInvalid,
              .mediaPresentationFailed, .hdrPresentationFailed,
              .audioOutputUnavailable, .inputUnavailable,
@@ -354,12 +357,12 @@ enum ProductIssueCode: String, CaseIterable, Hashable, Sendable {
         case .hostAddressRequired, .hostAddressInvalid, .pairingPINInvalid,
              .catalogRequiresPairing, .launchSelectionRequired,
              .streamRequiresPairing,
-             .streamInterrupted, .staleAction:
+             .hostAppRunning, .streamInterrupted, .staleAction:
             .warning
         case .hostAddFailed, .hostRemoveFailed, .hostTrustResetFailed,
              .hostLibraryLoadFailed,
              .pairingUnavailable, .pairingFailed, .catalogRefreshFailed,
-             .streamUnavailable, .streamStartFailed, .reconnectExhausted, .streamStopFailed,
+             .streamUnavailable, .streamStartFailed, .launchParameterMissing, .reconnectExhausted, .streamStopFailed,
              .streamSettingsInvalid, .mediaPresentationFailed,
              .hdrPresentationFailed, .audioOutputUnavailable,
              .inputUnavailable, .platformPresentationFailed,
@@ -394,7 +397,7 @@ enum ProductIssueCode: String, CaseIterable, Hashable, Sendable {
             .chooseHostAndApp
         case .streamUnavailable:
             .updateBuild
-        case .streamStartFailed, .streamInterrupted, .streamTerminated, .reconnectExhausted:
+        case .streamStartFailed, .hostAppRunning, .launchParameterMissing, .streamInterrupted, .streamTerminated, .reconnectExhausted:
             .reconnectStream
         case .streamStopFailed:
             .stopStream
@@ -451,6 +454,10 @@ enum ProductIssueCode: String, CaseIterable, Hashable, Sendable {
             issue("Pairing required", "Return to the host library and pair this host before starting a stream.", "lock.rectangle")
         case .streamUnavailable:
             issue("Streaming unavailable", "This build does not include every required streaming provider.", "exclamationmark.triangle")
+        case .hostAppRunning:
+            issue("An app is already running", "The host declined this launch. The current app is still running.", "rectangle.on.rectangle")
+        case .launchParameterMissing:
+            issue("Incomplete launch request", "The host reported a missing launch parameter (400).", "exclamationmark.triangle")
         case .streamStartFailed:
             issue("Couldn’t start streaming", "The launch request failed. Check the host’s Sunshine log or retry the connection.", "exclamationmark.triangle")
         case .streamInterrupted:

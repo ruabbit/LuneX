@@ -863,6 +863,8 @@ enum ApplicationDiagnosticFactory {
                 case .invalidRequest: summary = "Could not construct the launch request."
                 case .requestFailed: summary = "The launch request did not complete."
                 case .invalidResponse: summary = "The host returned an unreadable launch response."
+                case .appAlreadyRunning: summary = "The host rejected launch because an app is already running (status 400)."
+                case .missingParameter: summary = "The host reported a missing launch parameter (status 400)."
                 case .hostStatus:
                     let suffix = failure.hostStatus.flatMap { (100...599).contains($0) ? " (status \($0))" : nil } ?? ""
                     summary = "The host rejected the launch request\(suffix)."

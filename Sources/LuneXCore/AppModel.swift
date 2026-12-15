@@ -5054,6 +5054,8 @@ final class AppModel: ApplicationInputSink {
             case .invalidInputKey, .reconnectKeyGenerationFailed:
                 return .inputUnavailable
             case .launchRejected:
+                if failure.launchOrigin == .appAlreadyRunning { return .hostAppRunning }
+                if failure.launchOrigin == .missingParameter { return .launchParameterMissing }
                 return .streamStartFailed
             case .missingHostAddress, .resumeRejected,
                  .cancelRejected, .transportUnavailable, .invalidTransition:

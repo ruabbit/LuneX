@@ -75,6 +75,7 @@ enum StreamNegotiationFailureCode: String, Codable, Equatable, Sendable {
 struct StreamNegotiationFailure: Error, Codable, Equatable, Sendable, CustomStringConvertible {
     enum LaunchOrigin: String, Codable, Sendable {
         case invalidRequest, requestFailed, invalidResponse, hostStatus
+        case appAlreadyRunning, missingParameter
     }
     var code: StreamNegotiationFailureCode
     var subsystem: String
@@ -225,10 +226,19 @@ enum StreamLaunchResponseParser {
         }
 
         if let statusCode = delegate.statusCode, statusCode != 200 {
+            let origin: StreamNegotiationFailure.LaunchOrigin
+            switch (operation, statusCode, delegate.statusMessage) {
+            case (.launch, 400, "An app is already running on this host"):
+                origin = .appAlreadyRunning
+            case (.launch, 400, "Missing a required launch parameter"):
+                origin = .missingParameter
+            default:
+                origin = .hostStatus
+            }
             throw StreamNegotiationFailure(
                 code: operation == .launch ? .launchRejected : .resumeRejected,
                 subsystem: operation.rawValue,
-                message: "Session request was rejected.", launchOrigin: .hostStatus,
+                message: "Session request was rejected.", launchOrigin: origin,
                 hostStatus: (100...599).contains(statusCode) ? statusCode : nil
             )
         }

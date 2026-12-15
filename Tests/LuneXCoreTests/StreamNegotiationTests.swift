@@ -2,6 +2,20 @@ import Foundation
 import XCTest
 
 final class StreamNegotiationTests: XCTestCase {
+    func testLaunchStatus400RequiresAnExplicitReason() {
+        let cases: [(String, StreamNegotiationFailure.LaunchOrigin)] = [
+            ("An app is already running on this host", .appAlreadyRunning),
+            ("Missing a required launch parameter", .missingParameter),
+            ("", .hostStatus)
+        ]
+        for (message, origin) in cases {
+            let xml = "<root status_code=\"400\" status_message=\"\(message)\"/>"
+            XCTAssertThrowsError(try StreamLaunchResponseParser.parse(Data(xml.utf8))) { error in
+                XCTAssertEqual((error as? StreamNegotiationFailure)?.launchOrigin, origin)
+            }
+        }
+    }
+
     func testLaunchDiagnosticsDistinguishHostStatusFromInvalidResponsesWithoutEchoingHostText() {
         let rejected = Data("<root status_code=\"503\" status_message=\"private server text\"/>".utf8)
         XCTAssertThrowsError(try StreamLaunchResponseParser.parse(rejected)) { error in

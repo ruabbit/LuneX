@@ -2,6 +2,7 @@
 
 ## 2026-12-15 M4 macOS UI
 
+- Launch feedback: diagnostic build `2a1a7ec` passed 21 focused tests. Final Debug build and `/tmp/LuneX-M4-UI5.xcresult` passed 1406/1408 with two opt-in skips, zero failures. OpenSpec 12/12. Computer Use verified the single Desktop play button reaches an explicit host rejection for an already running application. Dismissed the notice and left one client in Library. No remote cancellation or alternative app launch.
 - Settings: Debug build, OpenSpec 12/12 and full `/tmp/LuneX-M4-UI3.xcresult` (1404 pass, 2 opt-in skips, zero failures). Computer Use verified the profile opens Settings, Stream and Audio show no inactive block and resize appropriately. Fixed 1440p persisted. Desktop single play reproduced the new launch-failure message; no active media or physical cross-display acceptance claimed.
 - Controls: Debug build passed. UI2: 198 passed, one opt-in skip, one stale issue-count assertion. Updated the expected 29 codes, asserted distinct launch/interruption titles; ProductIssueTests passed on UI2b. View menu and Shift-Command-O are owner-scoped. Physical in-stream verification pending.
 - Library: Debug build and 78/78 focused tests passed (`/tmp/LuneX-M4-UI1.xcresult`). Computer Use verified live Sunshine covers, disambiguated sidebar and distinct accessible play actions. One Desktop play reached `launchRejected`, not a successful stream. No second instance.

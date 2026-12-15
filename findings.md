@@ -2,6 +2,8 @@
 
 ### 2026-12-15 macOS Library
 
+`tanmy-white` advertised `currentgame=602827873` (War Thunder), distinct from Desktop `881448767`. The actual Desktop launch returned a 400 response explicitly identifying an already running app. Neither a busy advertisement nor status 400 alone is an admission rule. The UI classifies the reply only after the host responds. No media acceptance inferred.
+
 实机四条同名记录、三张相同占位图。播放图标只是一层 Image；主机名与地址都可能重复，不能仅按名称合并受信任的身份。设置空闲态误用静音图标。串流常驻眼睛按钮由代码确认。
 
 ## 使用方式
