@@ -1,5 +1,10 @@
 # LuneX 进度日志
 
+## 2026-12-16 Lazy diagnostics export
+
+- `/tmp/LuneX-Diagnostics-1216-R1.xcresult` 1408 passed, 2 opt-in skips, 0 failed. macOS Debug and generic iOS, tvOS, visionOS built. OpenSpec strict 12/12.
+- PID 83718, tanmy-white Desktop, presented 406 to 1232 with 0 decoder failures. Closed Diagnostics, Esc showed EDR enabled, disconnected locally to Library. Audio queue drops rose from 145/2748 to 868/14930 data packets. AX state reads took several seconds. No latency acceptance claimed.
+
 ## 2026-12-16 Desktop connection crash
 
 - Reproduced on 3317061 via the Desktop play button. The fixed macOS Debug build (UUID A94E4220-7A38-375C-9089-6F69097D1CD6) passed `/tmp/LuneX-MetalCrash-1216-R1.xcresult`: 1407 passed, two opt-in skips, no failures. OpenSpec strict 12/12.

@@ -2588,81 +2588,112 @@ private struct VirtualControllerOverlay: View {
     }
 }
 
+private struct DiagnosticsCurrentSection: View {
+    @Environment(AppModel.self) private var appModel
+    @Binding var realtimeSnapshot: ApplicationStreamRealtimeSnapshot?
+
+    var body: some View {
+        Section("Current") {
+            LabeledContent("Session", value: appModel.session.phase.label)
+            LabeledContent("Render policy", value: appModel.renderState.policy.label)
+            LabeledContent(
+                "Presentation cadence",
+                value: presentationCadenceDescription
+            )
+            LabeledContent("Display headroom", value: String(format: "%.2fx current", appModel.renderState.headroom.current))
+            if let realtimeSnapshot {
+                LabeledContent(
+                    "Input queue",
+                    value: "\(realtimeSnapshot.input.queuedSampleCount) queued, \(realtimeSnapshot.input.coalescedSampleCount) coalesced"
+                )
+                LabeledContent(
+                    "Input latency",
+                    value: "queue \(milliseconds(realtimeSnapshot.input.oldestQueuedSampleAgeNanoseconds)) / \(milliseconds(realtimeSnapshot.input.maximumQueueDelayNanoseconds)) max; send \(milliseconds(realtimeSnapshot.input.lastDeliveryDurationNanoseconds)) / \(milliseconds(realtimeSnapshot.input.maximumDeliveryDurationNanoseconds)) max"
+                )
+                LabeledContent(
+                    "Input loss",
+                    value: "\(realtimeSnapshot.input.rejectedSampleCount) rejected, \(realtimeSnapshot.input.droppedSampleCount) dropped"
+                )
+                if let remote = realtimeSnapshot.remoteInput {
+                    LabeledContent(
+                        "Remote input",
+                        value: "\(remote.pendingCallCount) pending, \(remote.coalescedCallCount) coalesced, \(remote.rejectedCallCount) rejected"
+                    )
+                }
+                if let transport = realtimeSnapshot.controlTransport {
+                    LabeledContent(
+                        "Control transport",
+                        value: "\(transport.pendingSendCount) pending, \(transport.rejectedSendCount) rejected, \(milliseconds(transport.maximumSendQueueDelayNanoseconds)) max queue"
+                    )
+                }
+                if let receive = realtimeSnapshot.videoReceive {
+                    LabeledContent(
+                        "Video receive",
+                        value: "\(receive.dataPacketCount) data, \(receive.parityPacketCount) parity, \(receive.discardedEventCount) queue drops"
+                    )
+                }
+                if let receive = realtimeSnapshot.audioReceive {
+                    LabeledContent(
+                        "Audio receive",
+                        value: "\(receive.dataPacketCount) data, \(receive.parityPacketCount) parity, \(receive.discardedEventCount) queue drops"
+                    )
+                }
+                if let decode = realtimeSnapshot.videoDecode {
+                    LabeledContent(
+                        "Video assembly",
+                        value: "\(decode.assembledAccessUnitCount) complete, \(decode.frameLossEventCount) loss events, last: \(decode.lastFrameLossReason?.rawValue ?? "none")"
+                    )
+                    LabeledContent(
+                        "Video recovery",
+                        value: "\(decode.isLifecyclePaused ? "Paused" : decode.isAwaitingIDR ? "Waiting for keyframe" : "Ready"), \(decode.idrRequestCount) IDR requests, \(decode.idrRequestFailureCount) failed"
+                    )
+                    LabeledContent(
+                        "Video decode",
+                        value: "\(decode.submittedAccessUnitCount) submitted, \(decode.decodedFrameCount) decoded, \(decode.droppedAccessUnitCount) access-unit drops, \(decode.decoderDroppedFrameCount) frame drops, \(decode.decoderFailureCount) failures"
+                    )
+                }
+                LabeledContent(
+                    "Video presentation",
+                    value: "\(realtimeSnapshot.videoPresentation.publishedFrameCount) published, \(realtimeSnapshot.videoPresentation.presentedFrameCount) presented, \(realtimeSnapshot.videoPresentation.supersededBeforePresentationCount) superseded"
+                )
+                LabeledContent(
+                    "Latest frame",
+                    value: "\(milliseconds(realtimeSnapshot.videoPresentation.latestFrameAgeNanoseconds)) old; \(milliseconds(realtimeSnapshot.videoPresentation.lastPresentationDelayNanoseconds)) / \(milliseconds(realtimeSnapshot.videoPresentation.maximumPresentationDelayNanoseconds)) max present"
+                )
+            }
+        }
+    }
+
+    private func milliseconds(_ nanoseconds: UInt64) -> String {
+        String(format: "%.1f ms", Double(nanoseconds) / 1_000_000)
+    }
+
+    private var presentationCadenceDescription: String {
+        let state = appModel.renderState
+        let schedule = StreamMetalViewScheduleResolver.resolve(
+            state.policy,
+            negotiatedFramesPerSecond: state.negotiatedVideoFramesPerSecond,
+            maximumDisplayFramesPerSecond:
+                state.maximumDisplayFramesPerSecond
+        )
+        let source = state.negotiatedVideoFramesPerSecond.map(String.init)
+            ?? "unknown"
+        let display = state.maximumDisplayFramesPerSecond.map(String.init)
+            ?? "unknown"
+        let target = schedule.isPaused
+            ? "paused"
+            : "\(schedule.preferredFramesPerSecond) requested"
+        return "\(source) source / \(display) display / \(target)"
+    }
+}
+
 struct DiagnosticsView: View {
     @Environment(AppModel.self) private var appModel
     @State private var realtimeSnapshot: ApplicationStreamRealtimeSnapshot?
 
     var body: some View {
         List {
-            Section("Current") {
-                LabeledContent("Session", value: appModel.session.phase.label)
-                LabeledContent("Render policy", value: appModel.renderState.policy.label)
-                LabeledContent(
-                    "Presentation cadence",
-                    value: presentationCadenceDescription
-                )
-                LabeledContent("Display headroom", value: String(format: "%.2fx current", appModel.renderState.headroom.current))
-                if let realtimeSnapshot {
-                    LabeledContent(
-                        "Input queue",
-                        value: "\(realtimeSnapshot.input.queuedSampleCount) queued, \(realtimeSnapshot.input.coalescedSampleCount) coalesced"
-                    )
-                    LabeledContent(
-                        "Input latency",
-                        value: "queue \(milliseconds(realtimeSnapshot.input.oldestQueuedSampleAgeNanoseconds)) / \(milliseconds(realtimeSnapshot.input.maximumQueueDelayNanoseconds)) max; send \(milliseconds(realtimeSnapshot.input.lastDeliveryDurationNanoseconds)) / \(milliseconds(realtimeSnapshot.input.maximumDeliveryDurationNanoseconds)) max"
-                    )
-                    LabeledContent(
-                        "Input loss",
-                        value: "\(realtimeSnapshot.input.rejectedSampleCount) rejected, \(realtimeSnapshot.input.droppedSampleCount) dropped"
-                    )
-                    if let remote = realtimeSnapshot.remoteInput {
-                        LabeledContent(
-                            "Remote input",
-                            value: "\(remote.pendingCallCount) pending, \(remote.coalescedCallCount) coalesced, \(remote.rejectedCallCount) rejected"
-                        )
-                    }
-                    if let transport = realtimeSnapshot.controlTransport {
-                        LabeledContent(
-                            "Control transport",
-                            value: "\(transport.pendingSendCount) pending, \(transport.rejectedSendCount) rejected, \(milliseconds(transport.maximumSendQueueDelayNanoseconds)) max queue"
-                        )
-                    }
-                    if let receive = realtimeSnapshot.videoReceive {
-                        LabeledContent(
-                            "Video receive",
-                            value: "\(receive.dataPacketCount) data, \(receive.parityPacketCount) parity, \(receive.discardedEventCount) queue drops"
-                        )
-                    }
-                    if let receive = realtimeSnapshot.audioReceive {
-                        LabeledContent(
-                            "Audio receive",
-                            value: "\(receive.dataPacketCount) data, \(receive.parityPacketCount) parity, \(receive.discardedEventCount) queue drops"
-                        )
-                    }
-                    if let decode = realtimeSnapshot.videoDecode {
-                        LabeledContent(
-                            "Video assembly",
-                            value: "\(decode.assembledAccessUnitCount) complete, \(decode.frameLossEventCount) loss events, last: \(decode.lastFrameLossReason?.rawValue ?? "none")"
-                        )
-                        LabeledContent(
-                            "Video recovery",
-                            value: "\(decode.isLifecyclePaused ? "Paused" : decode.isAwaitingIDR ? "Waiting for keyframe" : "Ready"), \(decode.idrRequestCount) IDR requests, \(decode.idrRequestFailureCount) failed"
-                        )
-                        LabeledContent(
-                            "Video decode",
-                            value: "\(decode.submittedAccessUnitCount) submitted, \(decode.decodedFrameCount) decoded, \(decode.droppedAccessUnitCount) access-unit drops, \(decode.decoderDroppedFrameCount) frame drops, \(decode.decoderFailureCount) failures"
-                        )
-                    }
-                    LabeledContent(
-                        "Video presentation",
-                        value: "\(realtimeSnapshot.videoPresentation.publishedFrameCount) published, \(realtimeSnapshot.videoPresentation.presentedFrameCount) presented, \(realtimeSnapshot.videoPresentation.supersededBeforePresentationCount) superseded"
-                    )
-                    LabeledContent(
-                        "Latest frame",
-                        value: "\(milliseconds(realtimeSnapshot.videoPresentation.latestFrameAgeNanoseconds)) old; \(milliseconds(realtimeSnapshot.videoPresentation.lastPresentationDelayNanoseconds)) / \(milliseconds(realtimeSnapshot.videoPresentation.maximumPresentationDelayNanoseconds)) max present"
-                    )
-                }
-            }
+            DiagnosticsCurrentSection(realtimeSnapshot: $realtimeSnapshot)
 
             Section("Events") {
                 if appModel.diagnostics.events.isEmpty {
@@ -2706,7 +2737,10 @@ struct DiagnosticsView: View {
                 .accessibilityLabel("Diagnostics export unavailable")
                 .accessibilityHint("Diagnostics export is unavailable on Apple TV.")
                 #else
-                ShareLink(item: appModel.diagnostics.exportText) {
+                ShareLink(
+                    item: appModel.diagnostics.exportSnapshot,
+                    preview: SharePreview("LuneX Diagnostics")
+                ) {
                     Label("Export Diagnostics", systemImage: "square.and.arrow.up")
                 }
                 .disabled(appModel.diagnostics.events.isEmpty)
@@ -2718,32 +2752,14 @@ struct DiagnosticsView: View {
         }
         .task {
             while !Task.isCancelled {
-                realtimeSnapshot = await appModel.streamRealtimeSnapshot()
+                let sample = await appModel.streamRealtimeSnapshot()
+                guard !Task.isCancelled else { return }
+                if realtimeSnapshot != sample {
+                    realtimeSnapshot = sample
+                }
                 try? await Task.sleep(for: .milliseconds(500))
             }
         }
-    }
-
-    private func milliseconds(_ nanoseconds: UInt64) -> String {
-        String(format: "%.1f ms", Double(nanoseconds) / 1_000_000)
-    }
-
-    private var presentationCadenceDescription: String {
-        let state = appModel.renderState
-        let schedule = StreamMetalViewScheduleResolver.resolve(
-            state.policy,
-            negotiatedFramesPerSecond: state.negotiatedVideoFramesPerSecond,
-            maximumDisplayFramesPerSecond:
-                state.maximumDisplayFramesPerSecond
-        )
-        let source = state.negotiatedVideoFramesPerSecond.map(String.init)
-            ?? "unknown"
-        let display = state.maximumDisplayFramesPerSecond.map(String.init)
-            ?? "unknown"
-        let target = schedule.isPaused
-            ? "paused"
-            : "\(schedule.preferredFramesPerSecond) requested"
-        return "\(source) source / \(display) display / \(target)"
     }
 
     private func color(for severity: RuntimeDiagnosticSeverity) -> Color {

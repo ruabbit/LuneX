@@ -1,5 +1,9 @@
 # LuneX 调查记录
 
+### 2026-12-16 Diagnostics and audio sampling
+
+PID 75341 sampled the full export redactor in the diagnostics toolbar without sharing. PID 83718 had no export frames in either two-second sample. Event rows still updated after closing Diagnostics. In `/tmp/LuneX-Diagnostics-1216-Closed.sample` 110 samples reached `AudioRuntimeRecovery.swift:284` during realtime catch-up, including `AVAudioEngine.prepare`. Queue drops count discarded local events, not network loss.
+
 ### 2026-12-16 Desktop crash
 
 User PID 3350 and reproduced PID 53632, Debug UUID 2C7EF56B-05DE-364D-844A-F9042303367E. Both showed `CAMetalLayerInvalidOperation` in `transition -> clearCurrentDrawable -> MTKView.currentDrawable -> CAMetalLayer.nextDrawable` before Observation failed in the lifecycle task. The earlier exception, not the particular observed getter, is the repair target.

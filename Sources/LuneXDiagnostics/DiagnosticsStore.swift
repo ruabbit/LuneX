@@ -1,3 +1,4 @@
+import CoreTransferable
 import Foundation
 import Observation
 
@@ -230,6 +231,51 @@ struct DiagnosticExportRecord: Equatable, Sendable {
     let action: String?
 }
 
+struct DiagnosticExportSnapshot: Transferable {
+    fileprivate let events: [DiagnosticEvent]
+
+    // Sharing requests the redacted text lazily, outside SwiftUI view evaluation.
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation(exporting: \.exportText)
+    }
+
+    var exportRecords: [DiagnosticExportRecord] {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return events.map { event in
+            DiagnosticExportRecord(
+                timestamp: formatter.string(from: event.date),
+                category: DiagnosticExportRedactor.redact(event.category.rawValue),
+                severity: DiagnosticExportRedactor.redact(event.severity.rawValue),
+                code: DiagnosticExportRedactor.redact(event.code),
+                subsystem: DiagnosticExportRedactor.redact(event.subsystem),
+                message: DiagnosticExportRedactor.redact(event.message),
+                action: event.action.map { action in
+                    DiagnosticExportRedactor.redact(action.label)
+                }
+            )
+        }
+    }
+
+    var exportText: String {
+        let rows = exportRecords.map { record in
+            [
+                record.timestamp,
+                record.severity,
+                record.category,
+                record.code,
+                record.subsystem,
+                record.message,
+                record.action ?? ""
+            ].joined(separator: "\t")
+        }
+        return ([
+            "LuneX Diagnostics",
+            "timestamp\tseverity\tcategory\tcode\tsubsystem\tmessage\taction"
+        ] + rows).joined(separator: "\n")
+    }
+}
+
 @Observable
 final class DiagnosticsStore {
     private static let streamCategories: Set<ApplicationDiagnosticCategory> = [
@@ -270,40 +316,8 @@ final class DiagnosticsStore {
             .max { $0.date < $1.date }
     }
 
-    var exportRecords: [DiagnosticExportRecord] {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return events.map { event in
-            DiagnosticExportRecord(
-                timestamp: formatter.string(from: event.date),
-                category: DiagnosticExportRedactor.redact(event.category.rawValue),
-                severity: DiagnosticExportRedactor.redact(event.severity.rawValue),
-                code: DiagnosticExportRedactor.redact(event.code),
-                subsystem: DiagnosticExportRedactor.redact(event.subsystem),
-                message: DiagnosticExportRedactor.redact(event.message),
-                action: event.action.map { action in
-                    DiagnosticExportRedactor.redact(action.label)
-                }
-            )
-        }
-    }
-
-    var exportText: String {
-        let rows = exportRecords.map { record in
-            [
-                record.timestamp,
-                record.severity,
-                record.category,
-                record.code,
-                record.subsystem,
-                record.message,
-                record.action ?? ""
-            ].joined(separator: "\t")
-        }
-        return ([
-            "LuneX Diagnostics",
-            "timestamp\tseverity\tcategory\tcode\tsubsystem\tmessage\taction"
-        ] + rows).joined(separator: "\n")
+    var exportSnapshot: DiagnosticExportSnapshot {
+        DiagnosticExportSnapshot(events: events)
     }
 
     func currentActionableEvent(
@@ -497,7 +511,7 @@ final class DiagnosticsStore {
     }
 }
 
-struct DiagnosticEvent: Identifiable, Hashable {
+struct DiagnosticEvent: Identifiable, Hashable, Sendable {
     let id = UUID()
     var category: ApplicationDiagnosticCategory
     var severity: RuntimeDiagnosticSeverity

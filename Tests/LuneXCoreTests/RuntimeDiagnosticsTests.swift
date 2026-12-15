@@ -1104,7 +1104,8 @@ final class RuntimeDiagnosticsTests: XCTestCase {
 
         XCTAssertEqual(store.events.count, 2)
         XCTAssertTrue(store.events[1].message.contains(privateUUID))
-        let export = store.exportText
+        let snapshot = store.exportSnapshot
+        let export = snapshot.exportText
         for privateValue in [
             privateUUID,
             "private.local",
@@ -1119,7 +1120,21 @@ final class RuntimeDiagnosticsTests: XCTestCase {
         }
         XCTAssertTrue(export.contains("<private>"))
         XCTAssertFalse(export.contains(store.events[1].id.uuidString))
-        XCTAssertEqual(store.exportRecords.count, 2)
+        XCTAssertEqual(snapshot.exportRecords.count, 2)
+    }
+
+    @MainActor
+    func testDeferredDiagnosticExportKeepsTheSelectedEventsAfterEviction() async {
+        let store = DiagnosticsStore(capacity: 1)
+        store.record("first host=private.local", code: "initial")
+        let snapshot = store.exportSnapshot
+        store.record("second", code: "replacement")
+
+        let report = await Task.detached { snapshot.exportText }.value
+        XCTAssertTrue(report.contains("first host=<private>"))
+        XCTAssertFalse(report.contains("private.local"))
+        XCTAssertFalse(report.contains("replacement"))
+        XCTAssertEqual(store.exportSnapshot.exportRecords.map(\.code), ["replacement"])
     }
 
     func testPlatformDiagnosticProjectionUsesFixedSnapshotState() throws {
@@ -1183,8 +1198,10 @@ final class RuntimeDiagnosticsTests: XCTestCase {
 
         XCTAssertTrue(diagnosticsView.contains("#if os(tvOS)"))
         XCTAssertTrue(diagnosticsView.contains("Export Unavailable"))
-        XCTAssertTrue(diagnosticsView.contains("ShareLink(item:"))
-        XCTAssertTrue(diagnosticsView.contains("appModel.diagnostics.exportText"))
+        XCTAssertTrue(diagnosticsView.contains("ShareLink("))
+        XCTAssertTrue(diagnosticsView.contains("item: appModel.diagnostics.exportSnapshot"))
+        XCTAssertFalse(diagnosticsView.contains(".exportText"))
+        XCTAssertTrue(store.contains("ProxyRepresentation(exporting: \\.exportText)"))
         XCTAssertTrue(diagnosticsView.contains("square.and.arrow.up"))
         XCTAssertTrue(diagnosticsView.contains("privacy-redacted"))
         XCTAssertTrue(appModel.contains("publishTVVisionPlatformDiagnostic"))
