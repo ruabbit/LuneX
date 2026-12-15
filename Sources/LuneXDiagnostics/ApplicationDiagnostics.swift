@@ -666,12 +666,12 @@ enum ApplicationDiagnosticFactory {
         case .missingEntitlement:
             severity = .warning
             code = "spatial_audio_missing_entitlement"
-            summary = "Spatial audio remains fixed because listener head tracking is not authorized."
+            summary = "Fixed spatial audio is active. This build lacks the signed entitlement for head tracking."
             action = .updateBuild
         case .unreadableEntitlement:
             severity = .warning
             code = "spatial_audio_unreadable_entitlement"
-            summary = "Spatial audio remains fixed because listener head-tracking authorization could not be read."
+            summary = "Fixed spatial audio is active. The head-tracking entitlement could not be verified."
             action = .updateBuild
         case .unsupportedRoute:
             severity = .warning

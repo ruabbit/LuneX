@@ -1,5 +1,9 @@
 # LuneX 调查记录
 
+### 2026-12-16 Diagnostics visibility and unsampled sessions
+
+The retained macOS diagnostics window now owns a visibility observer outside the conditional content. Tests cover deferred callbacks, close, exposure, occlusion, replacement and detach. In two unsampled runs queue drops were already present at the first read (51 and 3) but did not increase during either observation interval. This does not pinpoint where startup stalls or prove uninterrupted audible playback.
+
 ### 2026-12-16 Output quantum
 
 The 512/44100 s device pull needs three 5 ms packets plus space for a partially consumed packet. At similar fixed-spatial receive counts, the prior run reported 496 late packets and 459 catch-ups over 14570; the adaptive limit run reported 29 and 8 over 14550. Queue overflow was not eliminated. `sample` coincided with capacity timeout rebuilds and a 402.6 ms maximum video presentation delay. Repeat without sampling before assessing steady state.

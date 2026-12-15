@@ -2722,8 +2722,8 @@ struct DiagnosticsView: View {
                                     .foregroundStyle(.tertiary)
                             }
                             Text(event.message)
-                            if let action = event.action {
-                                Label(action.label, systemImage: "arrow.forward.circle")
+                            if let actionLabel = event.actionLabel {
+                                Label(actionLabel, systemImage: "arrow.forward.circle")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

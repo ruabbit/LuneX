@@ -250,9 +250,7 @@ struct DiagnosticExportSnapshot: Transferable {
                 code: DiagnosticExportRedactor.redact(event.code),
                 subsystem: DiagnosticExportRedactor.redact(event.subsystem),
                 message: DiagnosticExportRedactor.redact(event.message),
-                action: event.action.map { action in
-                    DiagnosticExportRedactor.redact(action.label)
-                }
+                action: event.actionLabel.map(DiagnosticExportRedactor.redact)
             )
         }
     }
@@ -520,6 +518,13 @@ struct DiagnosticEvent: Identifiable, Hashable, Sendable {
     var message: String
     var action: ApplicationDiagnosticAction?
     var date: Date
+
+    var actionLabel: String? {
+        if category == .audio, action == .updateBuild {
+            return "Keep fixed spatial audio or use a LuneX build signed for head tracking."
+        }
+        return action?.label
+    }
 
     fileprivate func hasSameActionOwnership(as other: DiagnosticEvent) -> Bool {
         category == other.category

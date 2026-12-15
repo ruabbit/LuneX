@@ -1,5 +1,10 @@
 # LuneX 进度日志
 
+## 2026-12-16 Diagnostics visibility and head tracking
+
+- Debug UUID C7707CAB-00BB-37F8-B7AD-8C9D5C5E06AD. `/tmp/LuneX-DiagWindow-1216-R1.xcresult` 1412 passed, 2 opt-in skips, no failures. macOS and generic iOS, tvOS, visionOS builds passed; OpenSpec strict 12/12.
+- Single PID 50196, two tanmy-white Desktop connections without sampling. Diagnostics close/reopen advanced presented 139 to 259. Verified fixed spatial audio signing advice and EDR. Audio data 730 to 3924, queue drops steady 51; second session 688 to 2260, queue drops steady 3. Both decoded video without failures, Esc and local disconnect returned to Library. No new crash or matching Metal/reentrancy log entries.
+
 ## 2026-12-16 Device-aware audio capacity
 
 - `/tmp/LuneX-Quantum-1216-R1.xcresult`: 124/124 passed. macOS Debug PID 33027, tanmy-white Desktop: 4612 decoded, 1012 presented, no decoder failures. After sampling, audio data 11804 to 14550 with counters unchanged at 120 queue drops, 29 late, 8 catch-ups. EDR and fixed spatial active, local disconnect confirmed.

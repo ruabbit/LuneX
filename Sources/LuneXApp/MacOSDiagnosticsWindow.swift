@@ -2,12 +2,35 @@
 import SwiftUI
 
 struct MacOSDiagnosticsWindow: View {
+    @State private var isVisible = false
+
     var body: some View {
         NavigationStack {
-            DiagnosticsView()
-                .navigationTitle("Diagnostics")
+            ZStack {
+                if isVisible {
+                    DiagnosticsView()
+                }
+            }
+            .navigationTitle("Diagnostics")
         }
         .frame(minWidth: 680, minHeight: 520)
+        .background(DiagnosticsWindowObserver(isVisible: $isVisible))
+    }
+}
+
+private struct DiagnosticsWindowObserver: NSViewRepresentable {
+    @Binding var isVisible: Bool
+
+    func makeNSView(context: Context) -> DiagnosticsWindowVisibilityView {
+        DiagnosticsWindowVisibilityView()
+    }
+
+    func updateNSView(_ view: DiagnosticsWindowVisibilityView, context: Context) {
+        view.onVisibilityChange = { isVisible = $0 }
+    }
+
+    static func dismantleNSView(_ view: DiagnosticsWindowVisibilityView, coordinator: ()) {
+        view.onVisibilityChange = nil
     }
 }
 

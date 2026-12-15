@@ -17,6 +17,44 @@ enum AppKitWindowVisibilityResolver {
 }
 
 @MainActor
+final class DiagnosticsWindowVisibilityView: NSView {
+    var onVisibilityChange: ((Bool) -> Void)?
+    var isVisibleForUpdates: (NSWindow) -> Bool = {
+        $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible)
+    }
+    private var revision: UInt64 = 0
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        center.removeObserver(self)
+        if let window {
+            for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didExposeNotification,
+                         NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification,
+                         NSWindow.didBecomeKeyNotification, NSWindow.willCloseNotification] {
+                center.addObserver(self, selector: #selector(windowChanged(_:)), name: name, object: window)
+            }
+        }
+        refresh()
+    }
+
+    @objc private func windowChanged(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
+        refresh(closing: notification.name == NSWindow.willCloseNotification)
+    }
+
+    private func refresh(closing: Bool = false) {
+        // AppKit can attach, close and replace the window during a SwiftUI update.
+        revision &+= 1
+        DispatchQueue.main.async { [weak self, revision] in
+            guard let self, self.revision == revision else { return }
+            let visible = !closing && (self.window.map(self.isVisibleForUpdates) ?? false)
+            self.onVisibilityChange?(visible)
+        }
+    }
+}
+
+@MainActor
 protocol AppKitLifecycleMonitoring: AnyObject {
     func attach(to window: NSWindow, surface: NSView)
     func surfaceGeometryDidChange()

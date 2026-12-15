@@ -6,6 +6,39 @@ import XCTest
 
 @MainActor
 final class MacStreamInputCaptureViewTests: XCTestCase {
+    func testDiagnosticsVisibilityIgnoresOtherWindowsAndSupersededCallbacks() async {
+        let view = DiagnosticsWindowVisibilityView()
+        var visible = true
+        var updates: [Bool] = []
+        view.isVisibleForUpdates = { _ in visible }
+        view.onVisibilityChange = { updates.append($0) }
+        let first = makeWindow(contentView: view)
+        let second = makeWindow(contentView: NSView())
+        let center = NotificationCenter.default
+        XCTAssertTrue(updates.isEmpty)
+        center.post(name: NSWindow.willCloseNotification, object: first)
+        await waitForNextMainQueueTurn()
+        XCTAssertEqual(updates, [false])
+
+        center.post(name: NSWindow.didExposeNotification, object: first)
+        await waitForNextMainQueueTurn()
+        XCTAssertEqual(updates, [false, true])
+        visible = false
+        center.post(name: NSWindow.didChangeOcclusionStateNotification, object: first)
+        await waitForNextMainQueueTurn()
+        XCTAssertEqual(updates, [false, true, false])
+
+        visible = true
+        center.post(name: NSWindow.willCloseNotification, object: first)
+        second.contentView = view
+        center.post(name: NSWindow.willCloseNotification, object: first)
+        await waitForNextMainQueueTurn()
+        XCTAssertEqual(updates, [false, true, false, true])
+        second.contentView = nil
+        await waitForNextMainQueueTurn()
+        XCTAssertEqual(updates.last, false)
+    }
+
     func testWindowVisibilityResolverUsesForegroundKeyWindowOnlyAsStartupFallback() {
         XCTAssertTrue(AppKitWindowVisibilityResolver.resolve(
             isOrderedVisible: true,

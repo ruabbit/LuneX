@@ -667,6 +667,21 @@ final class RuntimeDiagnosticsTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testHeadTrackingAdviceDistinguishesSigningFromMissingProviders() {
+        let store = DiagnosticsStore()
+        store.record(ApplicationDiagnosticFactory.spatialAudioState(.missingEntitlement))
+        store.record(ApplicationDiagnosticFactory.spatialAudioState(.unreadableEntitlement))
+        store.record(ApplicationDiagnosticFactory.streamUnavailable)
+        let records = store.exportSnapshot.exportRecords
+        for index in 0...1 {
+            XCTAssertTrue(records[index].message.contains("Fixed spatial audio is active"))
+            XCTAssertEqual(records[index].action, store.events[index].actionLabel)
+            XCTAssertTrue(records[index].action?.contains("signed for head tracking") == true)
+        }
+        XCTAssertEqual(records.last?.action, ApplicationDiagnosticAction.updateBuild.label)
+    }
+
     func testSpatialAudioDiagnosticsUseStablePrivacyBoundedSemanticPayloads() {
         let states: [SpatialAudioDiagnosticState] = [
             .inactive,
