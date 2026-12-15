@@ -58,6 +58,15 @@ struct StreamPreferences: Codable, Equatable, Sendable {
     var bitrateKbps: Int
     var hdrEnabled: Bool
     var scaleMode: RenderScaleMode
+    var followsMacDisplay: Bool? = nil
+
+    func resolvedForMacDisplay(_ size: PixelSize?) -> Self {
+        guard followsMacDisplay == true, let size, size.width > 0, size.height > 0 else { return self }
+        var result = self
+        result.width = size.width
+        result.height = size.height
+        return result
+    }
 
     static let defaults = StreamPreferences(
         width: 2560,

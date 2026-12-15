@@ -2,34 +2,56 @@
 import AppKit
 import SwiftUI
 
+extension NSScreen {
+    var streamPixelSize: PixelSize {
+        PixelSize(width: Int((frame.width * backingScaleFactor).rounded()),
+                  height: Int((frame.height * backingScaleFactor).rounded()))
+    }
+}
+
 struct MacOSSettingsView: View {
     @Environment(AppModel.self) private var appModel
+    private enum Pane { case general, stream, input, audio }
+    @State private var pane = Pane.stream
+
+    private var paneHeight: CGFloat {
+        switch pane {
+        case .general: 265
+        case .stream: appModel.hdrPresentationStatus == .inactive ? 314 : 436
+        case .input: 294
+        case .audio: appModel.spatialAudioPresentationStatus.mode == .inactive ? 188 : 348
+        }
+    }
 
     var body: some View {
         @Bindable var appModel = appModel
 
-        TabView {
+        TabView(selection: $pane) {
             generalSettings($appModel)
+                .tag(Pane.general)
                 .tabItem {
                     Label("General", systemImage: "gearshape")
                 }
 
             streamSettings($appModel)
+                .tag(Pane.stream)
                 .tabItem {
                     Label("Stream", systemImage: "display")
                 }
 
             inputSettings($appModel)
+                .tag(Pane.input)
                 .tabItem {
                     Label("Input", systemImage: "cursorarrow.motionlines")
                 }
 
             audioSettings($appModel)
+                .tag(Pane.audio)
                 .tabItem {
                     Label("Audio", systemImage: "wave.3.right.circle")
                 }
         }
-        .frame(width: 580, height: 430)
+        .frame(width: 540, height: paneHeight)
         .onChange(of: appModel.settings) { _, _ in
             Task {
                 await appModel.saveSettings()
@@ -117,8 +139,8 @@ struct MacOSSettingsView: View {
                 )
             }
 
-            Section("Current Output") {
-                compactHDRStatus
+            if appModel.wrappedValue.hdrPresentationStatus != .inactive {
+                Section("Current Output") { compactHDRStatus }
             }
         }
         .formStyle(.grouped)
@@ -162,8 +184,8 @@ struct MacOSSettingsView: View {
                 .disabled(!appModel.wrappedValue.settings.audio.spatialAudioEnabled)
             }
 
-            Section("Current Playback") {
-                compactSpatialAudioStatus
+            if appModel.wrappedValue.spatialAudioPresentationStatus.mode != .inactive {
+                Section("Current Playback") { compactSpatialAudioStatus }
             }
         }
         .formStyle(.grouped)
@@ -193,6 +215,7 @@ struct MacOSSettingsView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Current spatial audio playback")
+        .accessibilityValue(Text("\(Text(content.settingsValue)). \(Text(content.detail))"))
     }
 
     private var resolutionChoiceBinding: Binding<ProductMacOSResolutionChoice> {
@@ -200,13 +223,20 @@ struct MacOSSettingsView: View {
             get: {
                 ProductMacOSStreamSettingsOptions.selectedResolutionChoice(
                     nativeDisplaySize: nativeDisplaySize,
-                    stored: storedResolution
+                    stored: storedResolution,
+                    followsDisplay: appModel.settings.stream.followsMacDisplay == true
                 )
             },
             set: { choice in
-                let size = choice.size
-                appModel.settings.stream.width = size.width
-                appModel.settings.stream.height = size.height
+                var stream = appModel.settings.stream
+                if case .native = choice {
+                    stream.followsMacDisplay = true
+                } else {
+                    stream.followsMacDisplay = nil
+                    stream.width = choice.size.width
+                    stream.height = choice.size.height
+                }
+                appModel.settings.stream = stream
             }
         )
     }
@@ -244,19 +274,14 @@ struct MacOSSettingsView: View {
         case .preset:
             "\(size.width) × \(size.height)"
         case .native:
-            "Current Display (\(size.width) × \(size.height))"
+            "Match Display at Launch"
         case .custom:
             "Custom (\(size.width) × \(size.height))"
         }
     }
 
     private var nativeDisplaySize: PixelSize? {
-        guard let screen = NSScreen.main else { return nil }
-        let scale = screen.backingScaleFactor
-        return PixelSize(
-            width: Int((screen.frame.width * scale).rounded()),
-            height: Int((screen.frame.height * scale).rounded())
-        )
+        NSScreen.main?.streamPixelSize ?? storedResolution
     }
 
     private var frameRateOptions: [Int] {

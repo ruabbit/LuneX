@@ -241,7 +241,7 @@ struct MacOSCatalogView: View {
     }
 
     private var streamSummary: String {
-        let stream = appModel.settings.stream
+        let stream = appModel.launchPreferences(in: workspace)
         let hdr = stream.hdrEnabled ? "HDR" : "SDR"
         return "Target: \(stream.width) × \(stream.height) · \(stream.frameRate) fps · \(stream.bitrateKbps / 1_000) Mbps · \(hdr)"
     }

@@ -2,6 +2,7 @@
 
 ## 2026-12-15 M4 macOS UI
 
+- Settings: Debug build, OpenSpec 12/12 and full `/tmp/LuneX-M4-UI3.xcresult` (1404 pass, 2 opt-in skips, zero failures). Computer Use verified the profile opens Settings, Stream and Audio show no inactive block and resize appropriately. Fixed 1440p persisted. Desktop single play reproduced the new launch-failure message; no active media or physical cross-display acceptance claimed.
 - Controls: Debug build passed. UI2: 198 passed, one opt-in skip, one stale issue-count assertion. Updated the expected 29 codes, asserted distinct launch/interruption titles; ProductIssueTests passed on UI2b. View menu and Shift-Command-O are owner-scoped. Physical in-stream verification pending.
 - Library: Debug build and 78/78 focused tests passed (`/tmp/LuneX-M4-UI1.xcresult`). Computer Use verified live Sunshine covers, disambiguated sidebar and distinct accessible play actions. One Desktop play reached `launchRejected`, not a successful stream. No second instance.
 - Started the accepted unslop direction under governance 5.1. Retain native host navigation and the existing session admission path. No other platform product work.

@@ -264,6 +264,11 @@ The macOS candidate SHALL pass native window, display, input, HDR/EDR, audio, pr
 - **THEN** no persistent reveal button SHALL cover the remote desktop and the focused window SHALL support local controls via the View menu and keyboard
 - **AND** a launch failure SHALL remain distinct from an interruption after startup
 
+#### Scenario: macOS settings separate preferences and output
+- **WHEN** no video or audio output is active
+- **THEN** Settings SHALL omit the respective inactive output section and preserve the user's preferences
+- **AND** an explicit match-display preference SHALL resolve at launch using the owning window's display without reinterpreting fixed resolutions from earlier versions
+
 #### Scenario: Low-frequency support surfaces remain bounded
 - **WHEN** the user requests Settings or Diagnostics on macOS
 - **THEN** Settings opens through the native application settings affordance with bounded preference groups and persistent changes, while Diagnostics opens on demand with current runtime state and privacy-safe export

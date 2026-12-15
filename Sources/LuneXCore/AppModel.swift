@@ -3611,6 +3611,14 @@ final class AppModel: ApplicationInputSink {
         refreshMacInputSurfacePolicy()
     }
 
+    func launchPreferences(in workspace: ProductWorkspaceReference) -> StreamPreferences {
+        #if os(macOS)
+        settings.stream.resolvedForMacDisplay(workspaceRegistry.state(for: workspace)?.macDisplaySize)
+        #else
+        settings.stream
+        #endif
+    }
+
     func launchSelectedApp() async {
         await launchSelectedApp(in: primaryWorkspaceReference)
     }
@@ -3650,7 +3658,7 @@ final class AppModel: ApplicationInputSink {
             request = StreamLaunchRequest(
                 host: host,
                 app: app,
-                preferences: settings.stream,
+                preferences: launchPreferences(in: workspace),
                 clientUniqueID: clientUniqueID,
                 remoteInputKey: remoteInputKey,
                 audioPlaybackMode: .clientOnly,

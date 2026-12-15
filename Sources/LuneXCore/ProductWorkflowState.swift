@@ -723,6 +723,7 @@ enum ProductHostDestructiveState: Equatable, Sendable {
 
 struct ProductWorkspaceState: Equatable, Sendable {
     let reference: ProductWorkspaceReference
+    var macDisplaySize: PixelSize?
     var navigationSelection: AppNavigationSelection
     var selectedHostID: MoonlightHost.ID? {
         didSet {
@@ -1176,7 +1177,7 @@ enum ProductMacOSStreamSettingsOptions {
         if let nativeDisplaySize {
             choices.append(.native(nativeDisplaySize))
         }
-        if !namedResolutions.contains(stored), stored != nativeDisplaySize {
+        if !namedResolutions.contains(stored) {
             choices.append(.custom(stored))
         }
         return choices
@@ -1184,10 +1185,11 @@ enum ProductMacOSStreamSettingsOptions {
 
     static func selectedResolutionChoice(
         nativeDisplaySize: PixelSize?,
-        stored: PixelSize
+        stored: PixelSize,
+        followsDisplay: Bool
     ) -> ProductMacOSResolutionChoice {
-        if stored == nativeDisplaySize {
-            return .native(stored)
+        if followsDisplay, let nativeDisplaySize {
+            return .native(nativeDisplaySize)
         }
         if namedResolutions.contains(stored) {
             return .preset(stored)

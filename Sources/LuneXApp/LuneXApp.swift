@@ -88,7 +88,13 @@ private struct ProductWorkspaceSceneRoot: View {
         .onAppear(perform: connect)
         #if os(macOS)
         .background {
-            ProductWorkspaceWindowCloseObserver(onClose: disconnect)
+            if let attachment {
+                ProductWorkspaceWindowCloseObserver(onClose: disconnect) { size in
+                    let workspace = attachment.workspace
+                    guard appModel.workspaceState(for: workspace)?.macDisplaySize != size else { return }
+                    _ = try? appModel.workspaceRegistry.update(workspace) { $0.macDisplaySize = size }
+                }
+            }
         }
         #else
         .onDisappear(perform: disconnect)
@@ -124,9 +130,12 @@ private struct ProductWorkspaceSceneRoot: View {
 #if os(macOS)
 private struct ProductWorkspaceWindowCloseObserver: NSViewRepresentable {
     let onClose: @MainActor () -> Void
+    let onDisplay: @MainActor (PixelSize?) -> Void
 
     func makeNSView(context: Context) -> ProductWorkspaceWindowCloseView {
-        ProductWorkspaceWindowCloseView(onClose: onClose)
+        let view = ProductWorkspaceWindowCloseView(onClose: onClose)
+        view.onDisplay = onDisplay
+        return view
     }
 
     func updateNSView(
@@ -134,11 +143,13 @@ private struct ProductWorkspaceWindowCloseObserver: NSViewRepresentable {
         context: Context
     ) {
         nsView.onClose = onClose
+        nsView.onDisplay = onDisplay
     }
 }
 
 private final class ProductWorkspaceWindowCloseView: NSView {
     var onClose: @MainActor () -> Void
+    var onDisplay: (@MainActor (PixelSize?) -> Void)?
     private weak var observedWindow: NSWindow?
 
     init(onClose: @escaping @MainActor () -> Void) {
@@ -157,12 +168,29 @@ private final class ProductWorkspaceWindowCloseView: NSView {
         stopObservingWindow()
         guard let window else { return }
         observedWindow = window
+        for name in [NSWindow.didChangeScreenNotification, NSWindow.didChangeBackingPropertiesNotification,
+                     NSApplication.didChangeScreenParametersNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(displayChanged(_:)), name: name,
+                object: name == NSApplication.didChangeScreenParametersNotification ? nil : window)
+        }
+        publishDisplay()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(windowWillClose(_:)),
             name: NSWindow.willCloseNotification,
             object: window
         )
+    }
+
+    @objc private func displayChanged(_ notification: Notification) {
+        publishDisplay()
+    }
+
+    private func publishDisplay() {
+        Task { @MainActor [weak self] in
+            guard let self, let window = observedWindow else { return }
+            onDisplay?(window.screen?.streamPixelSize)
+        }
     }
 
     @objc private func windowWillClose(_ notification: Notification) {
@@ -172,12 +200,7 @@ private final class ProductWorkspaceWindowCloseView: NSView {
     }
 
     private func stopObservingWindow() {
-        guard let observedWindow else { return }
-        NotificationCenter.default.removeObserver(
-            self,
-            name: NSWindow.willCloseNotification,
-            object: observedWindow
-        )
+        NotificationCenter.default.removeObserver(self)
         self.observedWindow = nil
     }
 

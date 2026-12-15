@@ -260,6 +260,21 @@ final class ProductWorkflowSurfaceTests: XCTestCase {
         )
     }
 
+    func testDisplayFollowingIsExplicitAndDoesNotReplaceFixedPreferences() throws {
+        let fixed = StreamPreferences.defaults
+        let legacy = try JSONEncoder().encode(fixed)
+        var prefs = try JSONDecoder().decode(StreamPreferences.self, from: legacy)
+        let display = PixelSize(width: 3200, height: 1800)
+        XCTAssertEqual(prefs.resolvedForMacDisplay(display), fixed)
+        prefs.followsMacDisplay = true
+        let saved = try JSONDecoder().decode(StreamPreferences.self, from: JSONEncoder().encode(prefs))
+        XCTAssertEqual(saved.resolvedForMacDisplay(nil), prefs)
+        XCTAssertEqual(saved.resolvedForMacDisplay(.zero), prefs)
+        XCTAssertEqual(saved.resolvedForMacDisplay(display).width, display.width)
+        XCTAssertEqual(saved.resolvedForMacDisplay(display).height, display.height)
+        XCTAssertEqual(saved.width, fixed.width)
+    }
+
     func testMacOSStreamSettingsPreserveNativeAndCustomSelections() {
         let namedNative = PixelSize(width: 2_560, height: 1_440)
         let custom = PixelSize(width: 3_200, height: 1_800)
@@ -273,7 +288,7 @@ final class ProductWorkflowSurfaceTests: XCTestCase {
         XCTAssertEqual(
             ProductMacOSStreamSettingsOptions.selectedResolutionChoice(
                 nativeDisplaySize: namedNative,
-                stored: namedNative
+                stored: namedNative, followsDisplay: true
             ),
             .native(namedNative)
         )
@@ -286,10 +301,12 @@ final class ProductWorkflowSurfaceTests: XCTestCase {
         let customSelection =
             ProductMacOSStreamSettingsOptions.selectedResolutionChoice(
                 nativeDisplaySize: namedNative,
-                stored: custom
+                stored: custom, followsDisplay: false
             )
         XCTAssertEqual(customSelection, .custom(custom))
         XCTAssertEqual(customSelection.size, custom)
+        XCTAssertEqual(ProductMacOSStreamSettingsOptions.selectedResolutionChoice(
+            nativeDisplaySize: namedNative, stored: namedNative, followsDisplay: false), .preset(namedNative))
 
         XCTAssertEqual(
             ProductMacOSStreamSettingsOptions.frameRates(stored: 75),
