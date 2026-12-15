@@ -2,6 +2,7 @@
 
 ## 2026-12-15 M4 macOS UI
 
+- Controls: Debug build passed. UI2: 198 passed, one opt-in skip, one stale issue-count assertion. Updated the expected 29 codes, asserted distinct launch/interruption titles; ProductIssueTests passed on UI2b. View menu and Shift-Command-O are owner-scoped. Physical in-stream verification pending.
 - Library: Debug build and 78/78 focused tests passed (`/tmp/LuneX-M4-UI1.xcresult`). Computer Use verified live Sunshine covers, disambiguated sidebar and distinct accessible play actions. One Desktop play reached `launchRejected`, not a successful stream. No second instance.
 - Started the accepted unslop direction under governance 5.1. Retain native host navigation and the existing session admission path. No other platform product work.
 

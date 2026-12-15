@@ -259,6 +259,11 @@ The macOS candidate SHALL pass native window, display, input, HDR/EDR, audio, pr
 - **AND** normal streaming SHALL NOT use primary overlay space for standalone pointer, SDR, fixed-spatial, entitlement, or general diagnostic-summary labels
 - **AND** current output detail remains available to assistive technology and through on-demand Settings or Diagnostics, while a connecting or failed session MAY show the bounded actionable state needed to recover
 
+#### Scenario: Hidden controls leave the macOS stream unobstructed
+- **WHEN** the macOS owner is streaming with controls hidden
+- **THEN** no persistent reveal button SHALL cover the remote desktop and the focused window SHALL support local controls via the View menu and keyboard
+- **AND** a launch failure SHALL remain distinct from an interruption after startup
+
 #### Scenario: Low-frequency support surfaces remain bounded
 - **WHEN** the user requests Settings or Diagnostics on macOS
 - **THEN** Settings opens through the native application settings affordance with bounded preference groups and persistent changes, while Diagnostics opens on demand with current runtime state and privacy-safe export

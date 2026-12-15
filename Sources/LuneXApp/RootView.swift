@@ -1602,11 +1602,18 @@ struct StreamWorkspaceView: View {
 
                 #if os(macOS)
                 if case .connecting = appModel.session.phase {
-                    ProgressView(appModel.session.phase.label)
-                        .foregroundStyle(.white)
-                        .tint(.white)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .allowsHitTesting(false)
+                    VStack(spacing: 16) {
+                        ProgressView(appModel.session.phase.label)
+                            .foregroundStyle(.white).tint(.white)
+                        if appModel.streamOverlayVisibility(in: workspace) == .hidden,
+                           appModel.sessionCommandState(in: workspace).stop == .available {
+                            Button("Cancel Connection") {
+                                _ = appModel.requestStopStreamConfirmation(in: workspace)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 #endif
 
@@ -1641,7 +1648,7 @@ struct StreamWorkspaceView: View {
                     )
                     .safeAreaPadding(16)
                 } else if appModel.hasActiveStreamSession {
-                    #if !os(tvOS)
+                    #if !os(tvOS) && !os(macOS)
                     Button {
                         _ = appModel.setStreamOverlayVisibility(
                             .visible,
@@ -1922,7 +1929,7 @@ private struct StreamStatusOverlay: View {
                     in: workspace
                 )
             } label: {
-                Image(systemName: "eye.slash")
+                Image(systemName: "chevron.up")
             }
             .buttonStyle(.bordered)
             .productActionTarget()
@@ -1981,15 +1988,23 @@ private struct StreamStatusOverlay: View {
 
     private var macOSHDRControl: some View {
         let content = appModel.hdrPresentationStatus.content
-        return Toggle(isOn: hdrEnabledBinding) {
-            Label("HDR / EDR", systemImage: "sun.max")
+        return VStack(alignment: .leading, spacing: 3) {
+            Toggle(isOn: hdrEnabledBinding) {
+                Label("HDR / EDR", systemImage: "sun.max")
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .accessibilityLabel("HDR and EDR")
+            .accessibilityValue(
+                Text("\(appModel.settings.stream.hdrEnabled ? "Enabled" : "Disabled"). \(content.accessibilityValue)")
+            )
+            if appModel.settings.stream.hdrEnabled, appModel.hdrPresentationStatus != .edr,
+               appModel.hdrPresentationStatus != .inactive {
+                Text(content.overlayLabel).font(.caption2).foregroundStyle(.secondary)
+                    .help(content.detail)
+            }
         }
-        .toggleStyle(.switch)
-        .controlSize(.small)
-        .accessibilityLabel("HDR and EDR")
-        .accessibilityValue(
-            Text("\(appModel.settings.stream.hdrEnabled ? "Enabled" : "Disabled"). \(content.accessibilityValue)")
-        )
+        .help(content.detail)
     }
 
     private var macOSSpatialAudioControl: some View {
@@ -2054,9 +2069,9 @@ private struct StreamStatusOverlay: View {
         guard let profile = appModel.streamLaunchUI.negotiatedProfile else {
             return "Negotiating stream..."
         }
-        let video = "\(profile.width)x\(profile.height) @ \(profile.frameRate) fps"
+        let video = "\(profile.width) × \(profile.height) · \(profile.frameRate) fps"
         guard let bitrate = profile.targetBitrateKbps else { return video }
-        return "\(video) - \(bitrate / 1_000) Mbps target"
+        return "\(video) · \(bitrate / 1_000) Mbps target"
     }
 
     private var pointerModeBinding: Binding<Bool> {

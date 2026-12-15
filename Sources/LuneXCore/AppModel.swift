@@ -5045,7 +5045,9 @@ final class AppModel: ApplicationInputSink {
                 return .reconnectExhausted
             case .invalidInputKey, .reconnectKeyGenerationFailed:
                 return .inputUnavailable
-            case .missingHostAddress, .launchRejected, .resumeRejected,
+            case .launchRejected:
+                return .streamStartFailed
+            case .missingHostAddress, .resumeRejected,
                  .cancelRejected, .transportUnavailable, .invalidTransition:
                 return .streamInterrupted
             }

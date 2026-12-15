@@ -11,7 +11,9 @@ final class ProductIssueTests: XCTestCase {
             "authorization"
         ]
 
-        XCTAssertEqual(ProductIssueCode.allCases.count, 28)
+        XCTAssertEqual(ProductIssueCode.allCases.count, 29)
+        XCTAssertNotEqual(String(localized: ProductIssueCode.streamStartFailed.presentation.title),
+                          String(localized: ProductIssueCode.streamInterrupted.presentation.title))
         XCTAssertEqual(
             Set(ProductIssueCode.allCases.map(\.rawValue)).count,
             ProductIssueCode.allCases.count
@@ -65,6 +67,7 @@ final class ProductIssueTests: XCTestCase {
             (.catalogRefreshFailed, .catalog, .refreshCatalog),
             (.launchSelectionRequired, .session, .chooseHostAndApp),
             (.streamRequiresPairing, .session, .chooseHostAndApp),
+            (.streamStartFailed, .session, .reconnectStream),
             (.streamInterrupted, .session, .reconnectStream),
             (.reconnectExhausted, .session, .reconnectStream),
             (.inputUnavailable, .session, .reconnectInput),

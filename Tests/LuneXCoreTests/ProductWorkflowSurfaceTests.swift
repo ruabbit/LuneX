@@ -1378,6 +1378,10 @@ final class ProductWorkflowSurfaceTests: XCTestCase {
             "layout == .compact ? .bottom : .topLeading"
         ))
         XCTAssertFalse(streamWorkspace.contains(".onHover"))
+        XCTAssertTrue(streamWorkspace.contains("#if !os(tvOS) && !os(macOS)"))
+        XCTAssertTrue(diagnostics.contains("Show Stream Controls"))
+        XCTAssertTrue(diagnostics.contains("appModel.ownsStreamPresentation(in:"))
+        XCTAssertTrue(streamWorkspace.contains("Cancel Connection"))
 
         let overlayEnd = try XCTUnwrap(
             source.range(

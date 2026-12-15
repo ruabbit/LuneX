@@ -16,6 +16,16 @@ struct MacOSAppCommands: Commands {
     let appModel: AppModel
 
     var body: some Commands {
+        CommandGroup(after: .toolbar) {
+            let visible = workspace.map { appModel.streamOverlayVisibility(in: $0) == .visible } ?? false
+            Button(visible ? "Hide Stream Controls" : "Show Stream Controls") {
+                guard let workspace, appModel.stopStreamConfirmationSessionID(in: workspace) == nil else { return }
+                appModel.setStreamOverlayVisibility(visible ? .hidden : .visible, in: workspace)
+            }
+            .keyboardShortcut("o", modifiers: [.command, .shift])
+            .disabled(workspace.map { !appModel.ownsStreamPresentation(in: $0)
+                || appModel.stopStreamConfirmationSessionID(in: $0) != nil } ?? true)
+        }
         CommandGroup(after: .newItem) {
             Button("Add Host...") {
                 guard let workspace else { return }
