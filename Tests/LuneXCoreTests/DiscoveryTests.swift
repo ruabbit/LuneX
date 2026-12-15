@@ -2,6 +2,18 @@ import Foundation
 import XCTest
 
 final class DiscoveryTests: XCTestCase {
+    func testHostDisambiguationIsStableForIdenticalNamesAndAddresses() throws {
+        let first = MoonlightHost(id: try XCTUnwrap(UUID(uuidString: "12345000-0000-0000-0000-000000000000")),
+            name: "Studio", address: "studio.local", pairingState: .paired, reachability: .online)
+        let second = MoonlightHost(id: try XCTUnwrap(UUID(uuidString: "12346000-0000-0000-0000-000000000000")),
+            name: "STUDIO", address: first.address, pairingState: .paired, reachability: .offline)
+        let third = MoonlightHost(name: "Studio", address: "other.local", pairingState: .unpaired, reachability: .offline)
+        XCTAssertNil(first.disambiguator(in: [first]))
+        XCTAssertEqual(third.disambiguator(in: [first, second, third]), "other.local")
+        XCTAssertEqual(first.disambiguator(in: [second, first]), "studio.local · 12345")
+        XCTAssertEqual(second.disambiguator(in: [first, second]), "studio.local · 12346")
+    }
+
     func testEndpointParserHandlesDefaultAndExplicitPorts() throws {
         XCTAssertEqual(try HostEndpointParser.parse("192.168.1.50").displayAddress, "192.168.1.50")
         XCTAssertEqual(try HostEndpointParser.parse("192.168.1.50:48010").displayAddress, "192.168.1.50:48010")

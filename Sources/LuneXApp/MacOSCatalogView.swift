@@ -18,7 +18,6 @@ struct MacOSCatalogView: View {
         VStack(spacing: 0) {
             if let host {
                 catalogHeader(host: host, surface: surface)
-                Divider()
             }
             catalogContent(host: host, surface: surface)
         }
@@ -40,13 +39,13 @@ struct MacOSCatalogView: View {
         surface: ProductAppCatalogSurface
     ) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Applications")
-                    .font(.title2.weight(.semibold))
-                Text(streamSummary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            SettingsLink {
+                Label(streamSummary, systemImage: "slider.horizontal.3")
+                    .monospacedDigit()
             }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help("Stream settings")
 
             Spacer()
 
@@ -58,18 +57,13 @@ struct MacOSCatalogView: View {
                 if isCatalogLoading(surface.content) {
                     ProgressView("Updating")
                         .controlSize(.small)
-                } else {
-                    Label("Online", systemImage: "circle.fill")
-                        .symbolRenderingMode(.monochrome)
-                        .foregroundStyle(.green)
                 }
             case .offline:
-                Label("Offline", systemImage: "circle.fill")
-                    .foregroundStyle(.secondary)
+                EmptyView()
             }
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.top, 14)
     }
 
     @ViewBuilder
@@ -81,11 +75,16 @@ struct MacOSCatalogView: View {
             ScrollView {
                 if !catalogIsLaunchReady(surface.content, host: host) {
                     catalogAvailabilityNotice(host: host, surface: surface)
+                } else if appModel.sessionCommandState(in: workspace).launch != .available {
+                    Text(appModel.hasActiveStreamSession
+                        ? "A stream is already open in another window."
+                        : "Streaming is currently unavailable.")
+                        .foregroundStyle(.secondary).padding(.top, 12)
                 }
 
                 LazyVGrid(
                     columns: [
-                        GridItem(.adaptive(minimum: 170, maximum: 230), spacing: 16)
+                        GridItem(.adaptive(minimum: 152, maximum: 196), spacing: 20, alignment: .top)
                     ],
                     spacing: 16
                 ) {
@@ -109,40 +108,50 @@ struct MacOSCatalogView: View {
         let canLaunch = catalogIsLaunchReady(surface.content, host: host)
             && appModel.sessionCommandState(in: workspace).launch == .available
 
-        return Button {
-            appModel.select(app: app, in: workspace)
-        } label: {
-            MacOSAppTile(
-                app: app,
-                isSelected: isSelected,
-                isLaunchReady: canLaunch
-            )
-        }
-        .buttonStyle(.plain)
-        .contentShape(Rectangle())
-        .simultaneousGesture(
-            TapGesture(count: 2).onEnded {
-                launch(app, ifAllowed: canLaunch)
+        let owner = appModel.catalogState(for: workspace)?.owner
+        let start = { launch(app, owner: owner, ifAllowed: canLaunch) }
+        return ZStack(alignment: .bottomTrailing) {
+            Button {
+                appModel.select(app: app, in: workspace)
+            } label: {
+                MacOSAppTile(app: app, isSelected: isSelected,
+                             owner: host.reachability == .online ? owner : nil)
+                    .id(owner).id(app)
             }
-        )
-        .onKeyPress(.return) {
-            guard canLaunch else { return .ignored }
-            launch(app, ifAllowed: true)
-            return .handled
+            .buttonStyle(.plain)
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture(count: 2).onEnded { start() })
+            .onKeyPress(.return) {
+                guard canLaunch else { return .ignored }
+                start()
+                return .handled
+            }
+            .accessibilityLabel("\(app.name) on \(host.name)")
+            .accessibilityValue(isSelected ? "Selected" : "Not selected")
+            .help(app.supportsHDR ? "\(app.name) · Supports HDR" : app.name)
+
+            Button(action: start) {
+                Image(systemName: "play.circle.fill")
+                    .font(.system(size: 24))
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+            .disabled(!canLaunch)
+            .accessibilityLabel("Stream \(app.name) on \(host.name)")
+            .help("Stream \(app.name)")
         }
-        .accessibilityLabel("\(app.name) on \(host.name)")
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
-        .accessibilityHint(
-            canLaunch
-                ? "Double-click or press Return to start streaming."
-                : "This application is not currently launchable."
-        )
     }
 
-    private func launch(_ app: RemoteApp, ifAllowed: Bool) {
-        guard ifAllowed else { return }
-        appModel.select(app: app, in: workspace)
+    private func launch(_ app: RemoteApp, owner: ProductCatalogOwner?, ifAllowed: Bool) {
+        guard ifAllowed, let owner else { return }
         Task {
+            guard let catalog = appModel.catalogState(for: workspace), catalog.owner == owner,
+                  catalog.phase == .current, appModel.selectedHost(in: workspace)?.reachability == .online,
+                  appModel.sessionCommandState(in: workspace).launch == .available,
+                  appModel.selectedApps(in: workspace).contains(app),
+                  appModel.select(app: app, in: workspace) else { return }
             await appModel.launchSelectedApp(in: workspace)
         }
     }
@@ -234,7 +243,7 @@ struct MacOSCatalogView: View {
     private var streamSummary: String {
         let stream = appModel.settings.stream
         let hdr = stream.hdrEnabled ? "HDR" : "SDR"
-        return "\(stream.width) × \(stream.height) at \(stream.frameRate) fps · \(stream.bitrateKbps / 1_000) Mbps · \(hdr)"
+        return "Target: \(stream.width) × \(stream.height) · \(stream.frameRate) fps · \(stream.bitrateKbps / 1_000) Mbps · \(hdr)"
     }
 
     private func isCatalogLoading(
@@ -271,15 +280,15 @@ struct MacOSCatalogView: View {
         surface: ProductAppCatalogSurface
     ) -> String {
         if host.reachability == .offline {
-            return "Saved applications remain visible, but launching waits until the host is online."
+            return "Streaming will be available when the host reconnects."
         }
         if host.reachability == .unknown {
-            return "Launching waits for the current reachability check."
+            return "Checking whether the host is online."
         }
         if isCatalogLoading(surface.content) {
-            return "The saved catalog remains visible while LuneX requests the current list."
+            return "Checking for changes on the host."
         }
-        return "The saved catalog is not launch-ready until the current list is confirmed."
+        return "Couldn’t verify the saved apps with the host."
     }
 
     private func noticeSystemImage(
@@ -294,55 +303,44 @@ struct MacOSCatalogView: View {
 }
 
 private struct MacOSAppTile: View {
+    @Environment(AppModel.self) private var appModel
     let app: RemoteApp
     let isSelected: Bool
-    let isLaunchReady: Bool
-    @State private var isHovering = false
+    let owner: ProductCatalogOwner?
+    @State private var poster: NSImage?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(.quaternary)
-                Image(systemName: app.supportsHDR ? "sparkles.tv" : "app")
-                    .font(.system(size: 30, weight: .light))
-                    .foregroundStyle(.secondary)
-
-                if isHovering, isLaunchReady {
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: 42))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.white)
-                        .shadow(radius: 3)
+        VStack(alignment: .leading, spacing: 6) {
+            Rectangle().fill(.quaternary)
+                .aspectRatio(3 / 4, contentMode: .fit)
+                .overlay {
+                    if let poster {
+                        Image(nsImage: poster).resizable().scaledToFill()
+                    } else if app.name.lowercased() == "desktop" {
+                        Image(systemName: "desktopcomputer").font(.system(size: 48, weight: .light))
+                    } else {
+                        Text(app.name.split(separator: " ").prefix(2).compactMap(\.first)
+                            .map(String.init).joined().uppercased())
+                            .font(.system(size: 42, weight: .medium, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
                 }
-            }
-            .frame(height: 112)
-
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(app.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                if app.supportsHDR {
-                    Text("HDR")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: 2)
+                    }
                 }
-            }
+            Text(app.name).font(.headline).lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                .padding(.trailing, 38)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 170, maxHeight: 170, alignment: .topLeading)
-        .background(Color.secondary.opacity(0.07))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(
-                    isSelected ? Color.accentColor : Color.clear,
-                    lineWidth: 2
-                )
+        .task(id: owner, priority: .utility) {
+            guard let owner, let data = await appModel.catalogArtwork(for: app, owner: owner),
+                  !Task.isCancelled else { return }
+            poster = NSImage(data: data)
         }
-        .opacity(isLaunchReady ? 1 : 0.68)
-        .onHover { isHovering = $0 }
     }
 }
 #endif

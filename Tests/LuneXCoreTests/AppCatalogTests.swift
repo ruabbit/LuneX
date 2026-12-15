@@ -3,6 +3,18 @@ import Security
 import XCTest
 
 final class AppCatalogTests: XCTestCase {
+    func testArtworkEvictsLeastRecentlyUsedItemAndKeepsRecentlyViewedCover() async throws {
+        let cache = InMemoryArtworkCache()
+        let artwork = RemoteAppArtwork(appID: "1", data: Data([1]), contentType: nil, updatedAt: Date())
+        for key in 0..<128 { try await cache.store(artwork, forKey: String(key)) }
+        _ = try await cache.artwork(forKey: "0")
+        try await cache.store(artwork, forKey: "128")
+        let recent = try await cache.artwork(forKey: "0")
+        let oldest = try await cache.artwork(forKey: "1")
+        XCTAssertEqual(recent, artwork)
+        XCTAssertNil(oldest)
+    }
+
     func testPinnedCertificateValidatorRequiresExactLeafData() {
         let expected = Data([1, 2, 3])
 

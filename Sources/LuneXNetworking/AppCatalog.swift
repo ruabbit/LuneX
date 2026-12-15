@@ -64,17 +64,33 @@ actor InMemoryAppCatalogSnapshotRepository: AppCatalogSnapshotRepository {
 
 actor InMemoryArtworkCache: ArtworkCache {
     private var storage: [String: RemoteAppArtwork] = [:]
+    private var order: [String] = []
+    private var bytes = 0
+    private let capacity = 32 * 1024 * 1024
 
     func artwork(forKey key: String) async throws -> RemoteAppArtwork? {
-        storage[key]
+        guard let artwork = storage[key] else { return nil }
+        order.removeAll { $0 == key }
+        order.append(key)
+        return artwork
     }
 
     func store(_ artwork: RemoteAppArtwork, forKey key: String) async throws {
+        guard artwork.data.count <= capacity else { return }
+        removeArtwork(forKey: key)
+        while bytes + artwork.data.count > capacity || order.count >= 128 {
+            removeArtwork(forKey: order[0])
+        }
+        bytes += artwork.data.count
+        order.append(key)
         storage[key] = artwork
     }
 
-    func removeArtwork(forKey key: String) async throws {
-        storage[key] = nil
+    func removeArtwork(forKey key: String) {
+        if let old = storage.removeValue(forKey: key) {
+            bytes -= old.data.count
+            order.removeAll { $0 == key }
+        }
     }
 }
 
@@ -235,12 +251,15 @@ actor AppCatalogManager {
         ) else {
             return nil
         }
+        guard fetched.appID == app.id, !fetched.data.isEmpty,
+              fetched.data.count <= 8 * 1024 * 1024 else { return nil }
+        try Task.checkCancellation()
         try await artworkCache.store(fetched, forKey: cacheKey)
         return fetched
     }
 
     private func artworkCacheKey(for app: RemoteApp, host: MoonlightHost) -> String {
-        "\(host.id.uuidString)-\(app.artworkCacheKey)"
+        "\(host.id.uuidString)-\(host.pinnedIdentity?.certificateSHA256 ?? "")-\(app.artworkCacheKey)-\(app.name)"
     }
 }
 

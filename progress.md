@@ -1,5 +1,10 @@
 # LuneX 进度日志
 
+## 2026-12-15 M4 macOS UI
+
+- Library: Debug build and 78/78 focused tests passed (`/tmp/LuneX-M4-UI1.xcresult`). Computer Use verified live Sunshine covers, disambiguated sidebar and distinct accessible play actions. One Desktop play reached `launchRejected`, not a successful stream. No second instance.
+- Started the accepted unslop direction under governance 5.1. Retain native host navigation and the existing session admission path. No other platform product work.
+
 ## 2026-12-15 macOS first video
 
 - Final code SHA `db97d0c72f67cb56ce0c77138d0981790b9e976d` matched GitHub main. `/tmp/LuneX-Full-20261215-R2.xcresult` passed 1401/1403, zero failures and runtime warnings. The only skips were real Keychain and live Desktop, which ran separately on `fbc90ad` for Desktop only. Standard Debug dylib SHA-256 `9f0273a735d2d836b49fc4d2656a9f3c881896cdc3b7a67eec67e9c2a0c026ef`. Unsigned macOS Release compiled with warnings as errors, executable SHA-256 `f2920146ccbe64613af888ab0b69406d90c63bca5cf1cd9e5e569c3917d182c9`. Release was not launched. No client or test process remained. Physical AppKit and original host acceptance remain open.

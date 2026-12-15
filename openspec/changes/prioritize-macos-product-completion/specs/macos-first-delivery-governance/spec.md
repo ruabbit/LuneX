@@ -244,6 +244,11 @@ The macOS candidate SHALL pass native window, display, input, HDR/EDR, audio, pr
 - **THEN** LuneX automatically reconciles the host as checking, online, or offline within a bounded polling/discovery interval and updates the selected paired host's catalog without requiring a normal-use refresh action
 - **AND** green availability treatment means reachable, pairing/trust is shown separately, cached offline apps do not appear launch-ready, and explicit retry is reserved for an actual failed operation
 
+#### Scenario: Library distinguishes hosts and launch actions
+- **WHEN** a user selects an app in the macOS catalog
+- **THEN** single-clicking its separate play button, double-clicking its tile or pressing Return on the focused tile SHALL launch through the same availability checks, while clicking the artwork once only selects
+- **AND** artwork SHALL be scoped to the host and application, with a fallback when unavailable; ambiguous host rows and destructive confirmations SHALL identify their specific target
+
 #### Scenario: Active stream controls prioritize session actions
 - **WHEN** a macOS workspace owns an active or connecting stream and its controls are visible
 - **THEN** the overlay identifies the selected application and host, summarizes the current negotiated resolution and frame rate with the session's launch bitrate target (not subsequently edited preferences), and exposes live pointer-mode, scaling, HDR/EDR, spatial-audio, hide, and disconnect controls

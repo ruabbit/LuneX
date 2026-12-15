@@ -9,7 +9,7 @@ struct MacOSHostSidebar: View {
     var body: some View {
         List(selection: selectedHostID) {
             ForEach(appModel.hosts) { host in
-                MacOSHostSidebarRow(host: host)
+                MacOSHostSidebarRow(host: host, detail: host.disambiguator(in: appModel.hosts))
                     .tag(host.id)
                     .contextMenu {
                         hostContextMenu(host)
@@ -30,7 +30,7 @@ struct MacOSHostSidebar: View {
             .background(.bar)
         }
         .confirmationDialog(
-            "Confirm Host Action",
+            confirmationTitle,
             isPresented: hostConfirmationPresented,
             titleVisibility: .visible
         ) {
@@ -56,6 +56,16 @@ struct MacOSHostSidebar: View {
                 Text(destructiveActionMessage(confirmation))
             }
         }
+    }
+
+    private var confirmationTitle: String {
+        guard let action = currentHostConfirmation,
+              let host = appModel.hosts.first(where: { $0.id == action.owner.hostID })
+        else { return "Confirm Host Action" }
+        let detail = host.disambiguator(in: appModel.hosts) ?? host.address
+        return action.kind == .remove
+            ? "Remove \(host.name) (\(detail))?"
+            : "Reset trust for \(host.name) (\(detail))?"
     }
 
     private var selectedHostID: Binding<MoonlightHost.ID?> {
@@ -159,15 +169,22 @@ struct MacOSHostSidebar: View {
 
 private struct MacOSHostSidebarRow: View {
     let host: MoonlightHost
+    let detail: String?
 
     var body: some View {
         HStack(spacing: 10) {
             reachabilityIndicator
                 .frame(width: 12, height: 12)
 
-            Text(host.name)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(host.name)
+                if let detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                        .truncationMode(.middle)
+                }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             if host.pairingState != .paired {
                 Image(systemName: "lock.fill")
@@ -196,7 +213,7 @@ private struct MacOSHostSidebarRow: View {
                 .help("Online")
                 .accessibilityLabel("Online")
         case .offline:
-            Image(systemName: "circle.fill")
+            Image(systemName: "circle")
                 .font(.system(size: 9))
                 .foregroundStyle(.tertiary)
                 .help("Offline")

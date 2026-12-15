@@ -3413,6 +3413,21 @@ final class AppModel: ApplicationInputSink {
         selectedHostID = host.id
     }
 
+    #if os(macOS)
+    func catalogArtwork(for app: RemoteApp, owner: ProductCatalogOwner) async -> Data? {
+        guard catalogOwnerIsCurrent(owner),
+              let host = selectedHost(in: owner.workspace), host.id == owner.hostID,
+              host.pairingState == .paired, host.reachability == .online,
+              selectedApps(in: owner.workspace).contains(app), !Task.isCancelled,
+              let artwork = try? await appCatalogManager.artwork(
+                for: app, host: host, clientUniqueID: clientUniqueID
+              ), !Task.isCancelled, catalogOwnerIsCurrent(owner),
+              selectedHost(in: owner.workspace)?.pinnedIdentity == host.pinnedIdentity,
+              selectedApps(in: owner.workspace).contains(app) else { return nil }
+        return artwork.data
+    }
+    #endif
+
     func select(app: RemoteApp) {
         _ = select(app: app, in: primaryWorkspaceReference)
     }

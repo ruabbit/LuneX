@@ -40,13 +40,6 @@ struct MacOSProductShell: View {
                 }
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        Button(action: onAddHost) {
-                            Label("Add Host", systemImage: "plus")
-                        }
-                        .labelStyle(.iconOnly)
-                        .help("Add Host")
-                        .productActionTarget()
-
                         SettingsLink {
                             Label("Settings", systemImage: "gearshape")
                         }
