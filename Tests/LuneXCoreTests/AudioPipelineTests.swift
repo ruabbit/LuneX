@@ -185,6 +185,21 @@ final class AudioPipelineTests: XCTestCase {
         XCTAssertEqual(snapshot.lastErrorMessage, "missingConfiguration")
     }
 
+    func testScheduleLimitCoversOutputQuantumAndAPartiallyConsumedPacket() {
+        func limit(_ duration: TimeInterval?, packet: TimeInterval = 0.005) -> Int {
+            AudioSessionPipeline.scheduleLimit(outputDuration: duration, packetDuration: packet)
+        }
+        XCTAssertEqual(limit(nil), 3)
+        XCTAssertEqual(limit(.nan), 3)
+        XCTAssertEqual(limit(.infinity), 3)
+        XCTAssertEqual(limit(0.020, packet: 0), 3)
+        XCTAssertEqual(limit(256 / 48_000), 3)
+        XCTAssertEqual(limit(512 / 44_100), 4)
+        XCTAssertEqual(limit(512 / 44_100, packet: 0.010), 3)
+        XCTAssertEqual(limit(1_024 / 48_000), 6)
+        XCTAssertEqual(limit(1), 6)
+    }
+
     func testPipelineBackpressuresAtCapacityAndResumesAfterConsumption()
         async throws
     {

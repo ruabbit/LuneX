@@ -1,5 +1,9 @@
 # LuneX 调查记录
 
+### 2026-12-16 Output quantum
+
+The 512/44100 s device pull needs three 5 ms packets plus space for a partially consumed packet. At similar fixed-spatial receive counts, the prior run reported 496 late packets and 459 catch-ups over 14570; the adaptive limit run reported 29 and 8 over 14550. Queue overflow was not eliminated. `sample` coincided with capacity timeout rebuilds and a 402.6 ms maximum video presentation delay. Repeat without sampling before assessing steady state.
+
 ### 2026-12-16 Audio catch-up
 
 After clock-only rebase, `/tmp/LuneX-AudioCatchup-1216-Open.sample` still shows capacity-timeout recovery at `AudioRuntimeRecovery.swift:198`, not catch-up rebuilding. Sony Audio reported 512 frames at 44100 Hz. Disabling spatial audio alone did not stop lateness: 355 more late packets over 11394 received while nonspatial. This is a scheduling observation, not a measurement of audible delay.

@@ -1,5 +1,8 @@
 import AVFAudio
 import AudioToolbox
+#if os(macOS)
+import CoreAudio
+#endif
 import Foundation
 
 struct StreamAudioConfiguration: Codable, Equatable, Hashable, Sendable {
@@ -62,6 +65,7 @@ struct AudioRouteSnapshot: Codable, Equatable, Hashable, Sendable {
     var sampleRate: Double
     var outputChannelCount: Int
     var preferredBufferDuration: TimeInterval?
+    var outputBufferDuration: TimeInterval? = nil
 }
 
 struct AudioPipelineSnapshot: Codable, Equatable, Hashable, Sendable {
@@ -689,17 +693,36 @@ enum AudioRouteInspector {
         preferredConfiguration: StreamAudioConfiguration? = nil
     ) -> AudioRouteSnapshot {
         let format = engine.outputNode.outputFormat(forBus: 0)
-        return AudioRouteSnapshot(
+        var snapshot = AudioRouteSnapshot(
             outputNames: ["System Output"],
             sampleRate: format.sampleRate > 0 ? format.sampleRate : (preferredConfiguration?.sampleRate ?? 48_000),
             outputChannelCount: Int(format.channelCount) > 0 ? Int(format.channelCount) : (preferredConfiguration?.channelCount ?? 2),
             preferredBufferDuration: preferredConfiguration?.latencyPolicy.preferredBufferDuration
         )
+        #if os(macOS)
+        if let device = try? AudioHardwareSystem.shared.defaultOutputDevice,
+           let frames = try? device.bufferFrameSize, frames > 0,
+           let rate = try? device.nominalSampleRate, rate.isFinite, rate > 0 {
+            snapshot.outputBufferDuration = Double(frames) / rate
+        }
+        #endif
+        return snapshot
     }
 }
 
 actor AudioSessionPipeline {
     static let realtimeMaximumScheduledBuffers = 3
+
+    static func scheduleLimit(outputDuration: TimeInterval?, packetDuration: TimeInterval) -> Int {
+        guard let outputDuration, outputDuration.isFinite, outputDuration > 0,
+              packetDuration.isFinite, packetDuration > 0 else {
+            return realtimeMaximumScheduledBuffers
+        }
+        // A render pull can start halfway through the oldest queued packet.
+        // Cover a full hardware quantum plus that partial packet, never prefill.
+        let packets = min(ceil(outputDuration / packetDuration) + 1, 6)
+        return max(realtimeMaximumScheduledBuffers, Int(packets))
+    }
 
     private struct CapacityWaiter {
         let generation: UInt64
@@ -708,7 +731,7 @@ actor AudioSessionPipeline {
     }
 
     private let engineClient: AudioEngineClient
-    private let maximumScheduledBuffers: Int
+    private let maximumScheduledBuffers: Int?
     private let scheduleCapacityTimeout: Duration
     private var generation: UInt64 = 0
     private var nextScheduleID: UInt64 = 0
@@ -720,12 +743,12 @@ actor AudioSessionPipeline {
 
     init(
         engineClient: AudioEngineClient = AVAudioEngineClient(),
-        maximumScheduledBuffers: Int = realtimeMaximumScheduledBuffers,
+        maximumScheduledBuffers: Int? = nil,
         scheduleCapacityTimeout: Duration = .milliseconds(250),
         now: Date = Date()
     ) {
         self.engineClient = engineClient
-        self.maximumScheduledBuffers = min(max(maximumScheduledBuffers, 1), 64)
+        self.maximumScheduledBuffers = maximumScheduledBuffers.map { min(max($0, 1), 64) }
         self.scheduleCapacityTimeout = max(scheduleCapacityTimeout, .milliseconds(1))
         self.snapshot = AudioPipelineSnapshot(
             stage: .idle,
@@ -826,7 +849,11 @@ actor AudioSessionPipeline {
             throw AudioPipelineError.invalidPCMBuffer
         }
         let scheduledGeneration = generation
-        try await waitForScheduleCapacity(generation: scheduledGeneration)
+        let limit = maximumScheduledBuffers ?? Self.scheduleLimit(
+            outputDuration: snapshot.route?.outputBufferDuration,
+            packetDuration: Double(buffer.frameCount) / configuration.sampleRate
+        )
+        try await waitForScheduleCapacity(generation: scheduledGeneration, limit: limit)
         try Task.checkCancellation()
         guard snapshot.stage == .running,
               generation == scheduledGeneration,
@@ -907,8 +934,8 @@ actor AudioSessionPipeline {
         }
     }
 
-    private func waitForScheduleCapacity(generation: UInt64) async throws {
-        while scheduledFramesByID.count >= maximumScheduledBuffers {
+    private func waitForScheduleCapacity(generation: UInt64, limit: Int) async throws {
+        while scheduledFramesByID.count >= limit {
             try Task.checkCancellation()
             guard snapshot.stage == .running,
                   self.generation == generation else {

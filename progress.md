@@ -1,5 +1,9 @@
 # LuneX 进度日志
 
+## 2026-12-16 Device-aware audio capacity
+
+- `/tmp/LuneX-Quantum-1216-R1.xcresult`: 124/124 passed. macOS Debug PID 33027, tanmy-white Desktop: 4612 decoded, 1012 presented, no decoder failures. After sampling, audio data 11804 to 14550 with counters unchanged at 120 queue drops, 29 late, 8 catch-ups. EDR and fixed spatial active, local disconnect confirmed.
+
 ## 2026-12-16 Audio clock rebase
 
 - `/tmp/LuneX-AudioCatchup-1216-R1.xcresult` 1409 passed, 2 opt-in skips, 0 failures. macOS Debug PID 9795 streamed Desktop, 11227 decoded and 3847 presented, 0 decoder failures. Queue drops reached 116/35212, late packets 1152, catch-ups 1104. Output was restored to fixed spatial after testing direct mixing; local disconnect returned to Library.
